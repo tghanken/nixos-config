@@ -141,7 +141,7 @@ just reimage <hostname> root@<IP>
 ### Flags:
 
 - `--new-key`: Force generation of a new host Ed25519 keypair even if `key.pub` exists.
-- `--kexec`: Use kexec tarball to bootstrap machines booted from a generic rescue ISO.
+- `--no-kexec`: Skip kexec phase (use if target is already booted in an installer ISO).
 - `--no-restore`: Skip restoring Restic backups to start with a fresh `/persist` state.
 - `--dry-run`: Validate staged keys and commands without executing disk operations.
 

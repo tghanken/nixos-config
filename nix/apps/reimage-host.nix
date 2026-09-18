@@ -43,9 +43,10 @@ in
 
       Options:
         --new-key         Generate a new host keypair even if key.pub exists in repo
-        --kexec           Enable kexec phase for bootstrapping non-NixOS nodes
-                          (equivalent to --phases kexec,disko,install,reboot)
-        --phases <p>      Explicit nixos-anywhere phases (default: disko,install,reboot)
+        --no-kexec        Skip kexec phase (use if target is already booted in an installer)
+                          (equivalent to --phases disko,install,reboot)
+        --kexec           Enable kexec phase (default: kexec,disko,install,reboot)
+        --phases <p>      Explicit nixos-anywhere phases (default: kexec,disko,install,reboot)
         --no-restore      Do not attempt to restore Restic backups
         --ssh-timeout <t> Set SSH connect and command timeout in seconds (default: 10)
         --dry-run         Print commands and inspect staged keys without executing
@@ -61,7 +62,7 @@ in
 
       HOST=""
       TARGET=""
-      PHASES="disko,install,reboot"
+      PHASES="kexec,disko,install,reboot"
       NO_RESTORE=false
       DRY_RUN=false
       DEBUG=false
@@ -77,6 +78,10 @@ in
             ;;
           --new-key)
             NEW_KEY=true
+            shift
+            ;;
+          --no-kexec)
+            PHASES="disko,install,reboot"
             shift
             ;;
           --kexec)
