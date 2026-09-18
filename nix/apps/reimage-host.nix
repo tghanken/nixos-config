@@ -47,6 +47,7 @@ in
                           (equivalent to --phases kexec,disko,install,reboot)
         --phases <p>      Explicit nixos-anywhere phases (default: disko,install,reboot)
         --no-restore      Do not attempt to restore Restic backups
+        --ssh-timeout <t> Set SSH connect and command timeout in seconds (default: 10)
         --dry-run         Print commands and inspect staged keys without executing
         --debug           Enable bash xtrace and pass --debug to nixos-anywhere
         -h, --help        Show this help message
@@ -65,6 +66,7 @@ in
       DRY_RUN=false
       DEBUG=false
       NEW_KEY=false
+      SSH_TIMEOUT="10"
       EXTRA_ARGS=()
 
       while [ $# -gt 0 ]; do
@@ -97,6 +99,10 @@ in
             DEBUG=true
             shift
             ;;
+          --ssh-timeout)
+            SSH_TIMEOUT="$2"
+            shift 2
+            ;;
           --)
             shift
             EXTRA_ARGS=("$@")
@@ -127,6 +133,41 @@ in
 
       if [ -z "$TARGET" ]; then
         TARGET="root@$HOST"
+      fi
+
+      TARGET_HOST="''${TARGET#*@}"
+      TARGET_HOST="''${TARGET_HOST%%:*}"
+
+      # Disallow re-imaging directly over Tailscale
+      TARGET_IP=$(getent ahostsv4 "$TARGET_HOST" 2>/dev/null | awk '{print $1; exit}' || echo "")
+      if [[ "$TARGET_IP" =~ ^100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\. ]] || [[ "$TARGET_HOST" =~ \.ts\.net$ ]]; then
+        echo "ERROR: Target '$TARGET' resolves to Tailscale address ($TARGET_IP)." >&2
+        echo "Re-imaging cannot be performed over Tailscale:" >&2
+        echo "  1. Tailscale SSH automatically accepts auth without credentials, causing" >&2
+        echo "     'upload install ssh keys' (ssh-copy-id) in nixos-anywhere to hang indefinitely." >&2
+        echo "  2. The target loses Tailscale connectivity as soon as disko formats disks or kexec runs." >&2
+        echo "" >&2
+        echo "Please specify the physical LAN IP of the target:" >&2
+        echo "  just reimage $HOST root@<LAN-IP>" >&2
+        exit 1
+      fi
+
+      # Standard SSH timeout options passed to nixos-anywhere
+      SSH_TIMEOUT_ARGS=(
+        --ssh-option "ConnectTimeout=$SSH_TIMEOUT"
+        --ssh-option "ServerAliveInterval=10"
+        --ssh-option "ServerAliveCountMax=3"
+      )
+
+      # Pre-flight reachability check
+      if [ "$DRY_RUN" = false ]; then
+        echo "==> Pre-flight check: Verifying SSH reachability to $TARGET (timeout: ''${SSH_TIMEOUT}s)..."
+        if ! timeout "$SSH_TIMEOUT" ssh -o BatchMode=yes -o ConnectTimeout="$SSH_TIMEOUT" -o StrictHostKeyChecking=accept-new "$TARGET" "exit 0" 2>/dev/null; then
+          echo "WARNING: Pre-flight SSH check to $TARGET failed or timed out." >&2
+          echo "If the target is offline or requires password/kexec, verify connectivity before continuing." >&2
+        else
+          echo "==> Pre-flight check: Connection to $TARGET verified."
+        fi
       fi
 
       if [ "$DEBUG" = true ]; then
@@ -221,7 +262,7 @@ in
       elif [ -f "$KEY_PUB" ] && [ "$NEW_KEY" = false ]; then
         echo "==> Found $KEY_PUB but missing $KEY_AGE. Attempting live ingestion from $TARGET..."
         FETCHED_KEY="$STAGING_DIR/fetched_host_key"
-        if ssh -o BatchMode=yes -o ConnectTimeout=5 -o StrictHostKeyChecking=accept-new "$TARGET" "cat /etc/ssh/ssh_host_ed25519_key" > "$FETCHED_KEY" 2>/dev/null; then
+        if timeout "$SSH_TIMEOUT" ssh -o BatchMode=yes -o ConnectTimeout="$SSH_TIMEOUT" -o StrictHostKeyChecking=accept-new "$TARGET" "cat /etc/ssh/ssh_host_ed25519_key" > "$FETCHED_KEY" 2>/dev/null; then
           if keys_match "$FETCHED_KEY" "$KEY_PUB"; then
             echo "==> Ingested matching host key from running node $TARGET."
             cp "$FETCHED_KEY" "$PRIV_KEY"
@@ -317,6 +358,7 @@ in
           nixos-anywhere
           --flake ".#$HOST"
           --phases "$DISKO_PHASES"
+          "''${SSH_TIMEOUT_ARGS[@]}"
         )
         if [ "$DEBUG" = true ]; then DISKO_CMD+=(--debug); fi
         if [ ''${#EXTRA_ARGS[@]} -gt 0 ]; then DISKO_CMD+=("''${EXTRA_ARGS[@]}"); fi
@@ -381,6 +423,7 @@ in
           --extra-files "$STAGING_DIR"
           --flake ".#$HOST"
           --phases "install,reboot"
+          "''${SSH_TIMEOUT_ARGS[@]}"
         )
         if [ "$DEBUG" = true ]; then INSTALL_CMD+=(--debug); fi
         if [ ''${#EXTRA_ARGS[@]} -gt 0 ]; then INSTALL_CMD+=("''${EXTRA_ARGS[@]}"); fi
@@ -403,6 +446,7 @@ in
           --extra-files "$STAGING_DIR"
           --flake ".#$HOST"
           --phases "$PHASES"
+          "''${SSH_TIMEOUT_ARGS[@]}"
         )
         if [ "$DEBUG" = true ]; then ANYWHERE_CMD+=(--debug); fi
         if [ ''${#EXTRA_ARGS[@]} -gt 0 ]; then ANYWHERE_CMD+=("''${EXTRA_ARGS[@]}"); fi
