@@ -32,11 +32,36 @@
     then s
     else toString (normalizeScale s);
 
+  resolveScale = m: let
+    s = m.scale;
+  in
+    # Handle Framework 13 2256x1504 panel exact Mutter/Muffin fractional scales
+    # (Mutter requires integer logical dimensions: 1504 / 1002 = 1.5009980201721191)
+    if m.width == 2256 && m.height == 1504
+    then
+      if s == 150 || s == "150%" || s == 1.5 || s == "1.5" || s == "1.500000"
+      then "1.5009980201721191"
+      else if s == 125 || s == "125%" || s == 1.25 || s == "1.25" || s == "1.250000"
+      then "1.2512478828430176"
+      else if s == 175 || s == "175%" || s == 1.75 || s == "1.75" || s == "1.750000"
+      then "1.7488372325897217"
+      else formatScale s
+    else formatScale s;
+
+  resolveRate = m: let
+    r = m.rate;
+  in
+    if builtins.isString r
+    then r
+    else if m.width == 2256 && m.height == 1504 && (r == 60 || r == 60.0 || r == 59.998512268066406)
+    then "59.998512268066406"
+    else toString r;
+
   mkLogicalMonitor = m: ''
     <logicalmonitor>
       <x>${toString m.x}</x>
       <y>${toString m.y}</y>
-      <scale>${formatScale m.scale}</scale>
+      <scale>${resolveScale m}</scale>
       <primary>${
       if m.primary
       then "yes"
@@ -52,7 +77,7 @@
         <mode>
           <width>${toString m.width}</width>
           <height>${toString m.height}</height>
-          <rate>${toString m.rate}</rate>
+          <rate>${resolveRate m}</rate>
         </mode>
       </monitor>
     </logicalmonitor>
@@ -98,7 +123,7 @@ in {
             description = "Resolution height";
           };
           rate = lib.mkOption {
-            type = lib.types.either lib.types.float lib.types.int;
+            type = lib.types.either lib.types.str (lib.types.either lib.types.float lib.types.int);
             default = 60.0;
             description = "Refresh rate in Hz";
           };

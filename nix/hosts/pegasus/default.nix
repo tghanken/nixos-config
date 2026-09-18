@@ -31,7 +31,7 @@
       serial = "0x00000000";
       width = 2256;
       height = 1504;
-      rate = 59.998512268066406;
+      rate = "59.998512268066406";
       scale = 150; # 150% scaling
       primary = true;
     }
