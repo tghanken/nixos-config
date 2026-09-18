@@ -41,11 +41,11 @@ alias isi := ingest-syncthing-ids
 
 [group("Deployment")]
 deploy TARGET="@server":
-    @colmena apply --impure --on "{{ TARGET }}" --keep-going
+    @colmena apply --impure --on "{{ TARGET }}"
 
 [group("Deployment")]
 deploy-all:
-    @colmena apply --impure --keep-going
+    @colmena apply --impure
 
 [group("Deployment")]
 deploy-dry TARGET="@server":

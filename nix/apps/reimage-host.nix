@@ -18,6 +18,7 @@ in
         pkgs.coreutils
         pkgs.git
         pkgs.restic
+        pkgs.jq
         pkgs.syncthing
         nixos-anywhere
       ]
@@ -397,19 +398,29 @@ in
           echo "==> [DRY RUN] Step 2 (Restore): Would check $BACKUP_REPO for snapshots and restore into $STAGING_DIR"
         elif [ -n "$RESTIC_PW" ]; then
           echo "==> Checking for existing host snapshots for $HOST in $BACKUP_REPO..."
-          if RESTIC_PASSWORD="$RESTIC_PW" restic -r "$BACKUP_REPO" snapshots --host "$HOST" --tag host --json >/dev/null 2>&1; then
+          HOST_SNAPS=$(RESTIC_PASSWORD="$RESTIC_PW" restic -r "$BACKUP_REPO" snapshots --host "$HOST" --tag host --json 2>/dev/null || true)
+          if [ -n "$HOST_SNAPS" ] && echo "$HOST_SNAPS" | jq -e 'length > 0' >/dev/null 2>&1; then
             echo "==> Found host snapshots! Restoring latest host snapshot into $STAGING_DIR..."
-            RESTIC_PASSWORD="$RESTIC_PW" restic -r "$BACKUP_REPO" restore latest --host "$HOST" --tag host --target "$STAGING_DIR"
-            echo "==> Host state restore complete."
+            if RESTIC_PASSWORD="$RESTIC_PW" restic -r "$BACKUP_REPO" restore latest --host "$HOST" --tag host --target "$STAGING_DIR"; then
+              echo "==> Host state restore complete."
+            else
+              echo "WARNING: Failed to restore host snapshot for $HOST from $BACKUP_REPO; continuing with fresh state." >&2
+            fi
           else
             echo "==> No host snapshots found for $HOST in $BACKUP_REPO. Continuing with fresh /persist/host."
           fi
 
           echo "==> Checking for user snapshots for $HOST in $BACKUP_REPO..."
-          if RESTIC_PASSWORD="$RESTIC_PW" restic -r "$BACKUP_REPO" snapshots --host "$HOST" --tag user --json >/dev/null 2>&1; then
+          USER_SNAPS=$(RESTIC_PASSWORD="$RESTIC_PW" restic -r "$BACKUP_REPO" snapshots --host "$HOST" --tag user --json 2>/dev/null || true)
+          if [ -n "$USER_SNAPS" ] && echo "$USER_SNAPS" | jq -e 'length > 0' >/dev/null 2>&1; then
             echo "==> Found user snapshots! Restoring latest user snapshot into $STAGING_DIR..."
-            RESTIC_PASSWORD="$RESTIC_PW" restic -r "$BACKUP_REPO" restore latest --host "$HOST" --tag user --target "$STAGING_DIR" || true
-            echo "==> User state restore complete."
+            if RESTIC_PASSWORD="$RESTIC_PW" restic -r "$BACKUP_REPO" restore latest --host "$HOST" --tag user --target "$STAGING_DIR"; then
+              echo "==> User state restore complete."
+            else
+              echo "WARNING: Failed to restore user snapshot for $HOST from $BACKUP_REPO; continuing." >&2
+            fi
+          else
+            echo "==> No user snapshots found for $HOST in $BACKUP_REPO."
           fi
 
           # Re-apply staged SSH host keys over any restored older keys

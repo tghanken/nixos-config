@@ -72,7 +72,8 @@ in {
         fi
 
         # otherwise authenticate with tailscale
-        ${tailscale}/bin/tailscale up -authkey ${auth_key} --ssh
+        timeout 10 ${tailscale}/bin/tailscale up --timeout=10s -authkey ${auth_key} --ssh || echo "WARNING: Failed to connect to Tailscale with authkey; run 'tailscale up' manually." >&2
+        exit 0
       '';
     };
 

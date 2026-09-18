@@ -64,28 +64,32 @@ in {
       }
     ];
 
+    # Permit emergency shell access in initrd without requiring a root password
+    boot.initrd.systemd.emergencyAccess = mkDefault true;
+
     # In systemd stage-1, roll back root dataset before mounting sysroot
     boot.initrd.systemd.services.initrd-rollback = mkIf cfg.rollback.enable {
       description = "Rollback ZFS root dataset to @blank";
       wantedBy = ["initrd.target"];
       after = ["zfs-import-zroot.service"];
       before = ["sysroot.mount"];
-      requiredBy = ["sysroot.mount"];
       path = [pkgs.zfs pkgs.coreutils];
       unitConfig.DefaultDependencies = "no";
       serviceConfig = {
         Type = "oneshot";
-        ExecStart = pkgs.writeShellScript "initrd-zfs-rollback" ''
-          set -euo pipefail
-          TARGET="${cfg.rollback.rootDataset}@blank"
-          if ${pkgs.zfs}/bin/zfs list -t snapshot -H -o name "$TARGET" >/dev/null 2>&1; then
-            echo "==> Rolling back root dataset to $TARGET..."
-            ${pkgs.zfs}/bin/zfs rollback -r "$TARGET"
-          else
-            echo "WARNING: Rollback target snapshot '$TARGET' does not exist! Skipping rollback to permit boot." >&2
-          fi
-        '';
+        RemainAfterExit = true;
       };
+      script = ''
+        TARGET="${cfg.rollback.rootDataset}@blank"
+        if zfs list -t snapshot -H -o name "$TARGET" >/dev/null 2>&1; then
+          echo "==> Rolling back root dataset to $TARGET..."
+          if ! zfs rollback -r "$TARGET"; then
+            echo "WARNING: Failed to rollback root dataset to '$TARGET'! Continuing boot." >&2
+          fi
+        else
+          echo "WARNING: Rollback target snapshot '$TARGET' does not exist! Skipping rollback to permit boot." >&2
+        fi
+      '';
     };
 
     # Filesystems used for persistent / ephemeral mounts must be marked neededForBoot
