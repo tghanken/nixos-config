@@ -44,7 +44,70 @@
   home-manager.users.tghanken = {
     xresources.properties = {
       "Xcursor.size" = 16;
-      "Xft.dpi" = 172;
+    };
+
+    dconf.settings = {
+      "org/cinnamon/muffin" = {
+        experimental-features = ["scale-monitor-framebuffer" "x11-randr-fractional-scaling"];
+      };
+    };
+
+    xdg.configFile."cinnamon-monitors.xml" = {
+      force = true;
+      text = ''
+        <monitors version="2">
+          <configuration>
+            <logicalmonitor>
+              <x>0</x>
+              <y>0</y>
+              <scale>1.2512478828430176</scale>
+              <primary>yes</primary>
+              <monitor>
+                <monitorspec>
+                  <connector>eDP-1</connector>
+                  <vendor>BOE</vendor>
+                  <product>0x0bca</product>
+                  <serial>0x00000000</serial>
+                </monitorspec>
+                <mode>
+                  <width>2256</width>
+                  <height>1504</height>
+                  <rate>59.998512268066406</rate>
+                </mode>
+              </monitor>
+            </logicalmonitor>
+          </configuration>
+        </monitors>
+      '';
+    };
+
+    xdg.configFile."monitors.xml" = {
+      force = true;
+      text = ''
+        <monitors version="2">
+          <configuration>
+            <logicalmonitor>
+              <x>0</x>
+              <y>0</y>
+              <scale>1.2512478828430176</scale>
+              <primary>yes</primary>
+              <monitor>
+                <monitorspec>
+                  <connector>eDP-1</connector>
+                  <vendor>BOE</vendor>
+                  <product>0x0bca</product>
+                  <serial>0x00000000</serial>
+                </monitorspec>
+                <mode>
+                  <width>2256</width>
+                  <height>1504</height>
+                  <rate>59.998512268066406</rate>
+                </mode>
+              </monitor>
+            </logicalmonitor>
+          </configuration>
+        </monitors>
+      '';
     };
 
     programs.firefox = {
@@ -71,7 +134,6 @@
 
   # Enable the X11 windowing system.
   services.xserver.enable = true;
-  services.xserver.dpi = 172;
   services.xserver.displayManager.lightdm.enable = true;
   services.xserver.desktopManager.cinnamon.enable = true;
   programs.gnome-terminal.enable = false;
@@ -180,10 +242,6 @@
     ];
 
     files = [
-      # Display & Monitor Arrangements
-      ".config/cinnamon-monitors.xml"
-      ".config/monitors.xml"
-
       # Desktop Mime Associations & Meeting Configs
       ".config/mimeapps.list"
       ".config/zoom.conf"

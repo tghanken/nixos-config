@@ -127,6 +127,11 @@ in {
       ];
     };
 
+    # Hide bind mounts for user persistence from desktop file managers
+    environment.persistence.${cfg.userPersistPath} = {
+      hideMounts = true;
+    };
+
     # Ensure agenix finds host keys regardless of mount state
     age.identityPaths = [
       "${cfg.hostPersistPath}/etc/ssh/ssh_host_ed25519_key"
