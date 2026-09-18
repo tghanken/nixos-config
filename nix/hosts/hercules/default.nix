@@ -27,6 +27,9 @@
     encryptedSize = "10G";
   };
 
+  # Desktop monitors: default to unpinned / auto-detect at native 100% scale
+  display.monitors = [];
+
   services.github-runner-containers = {
     enable = true;
     runners = [
