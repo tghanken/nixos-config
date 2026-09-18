@@ -17,6 +17,7 @@ _: {
       ".config/ghostty"
       ".config/Slack"
       ".config/dconf"
+      ".config/cinnamon"
       ".cinnamon"
       ".local/share/cinnamon"
       ".local/share/keyrings"
