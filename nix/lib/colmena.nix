@@ -57,9 +57,12 @@
   in
     {
       meta = {
-        nixpkgs = import inputs.nixpkgs {
-          system = "x86_64-linux";
-        };
+        nixpkgs = let
+          pkgs = import inputs.nixpkgs {
+            system = "x86_64-linux";
+          };
+        in
+          pkgs // {system = pkgs.stdenv.hostPlatform.system;};
         specialArgs = {
           inherit inputs;
           flake = self;
