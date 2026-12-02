@@ -3,14 +3,13 @@
   lib,
 }: let
   keysLib = import ../lib/keys.nix {inherit lib;};
-  masterRecipientsFile = pkgs.writeText "master-recipients.txt" (
-    lib.concatStringsSep "\n" (keysLib.readUserKeys "tghanken") + "\n"
-  );
+  masterRecipientsFile = keysLib.mkMasterRecipientsFile pkgs "tghanken";
 in
   pkgs.writeShellApplication {
     name = "ingest-host-keys";
     runtimeInputs = [
       pkgs.rage
+      pkgs.age-plugin-yubikey
       pkgs.openssh
       pkgs.coreutils
     ];

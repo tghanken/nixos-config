@@ -14,7 +14,7 @@ rekey-secrets *ARGS="":
 
 [group("Secrets")]
 edit-secret SECRET:
-    @agenix edit nix/core/secrets/secret_files/{{ SECRET }}.age
+    @nix run .#rekey-secrets -- edit nix/core/secrets/secret_files/{{ SECRET }}.age
 
 alias rs := rekey-secrets
 alias es := edit-secret

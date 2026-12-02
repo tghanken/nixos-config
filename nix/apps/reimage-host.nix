@@ -5,15 +5,14 @@
   agenix-rekey-pkg ? null,
 }: let
   keysLib = import ../lib/keys.nix {inherit lib;};
-  masterRecipientsFile = pkgs.writeText "master-recipients.txt" (
-    lib.concatStringsSep "\n" (keysLib.readUserKeys "tghanken") + "\n"
-  );
+  masterRecipientsFile = keysLib.mkMasterRecipientsFile pkgs "tghanken";
 in
   pkgs.writeShellApplication {
     name = "reimage-host";
     runtimeInputs =
       [
         pkgs.rage
+        pkgs.age-plugin-yubikey
         pkgs.openssh
         pkgs.coreutils
         pkgs.git
@@ -207,40 +206,9 @@ in
       if [ -f "$KEY_AGE" ] && [ "$NEW_KEY" = false ]; then
         echo "==> Decrypting existing host private key from $KEY_AGE..."
 
-        DECRYPTED=false
-        # Try local user identities
-        for id_candidate in "$HOME/.ssh/id_ed25519" "$HOME/.ssh/id_rsa"; do
-          if [ -f "$id_candidate" ]; then
-            if rage -d -i "$id_candidate" -o "$PRIV_KEY" "$KEY_AGE" 2>/dev/null; then
-              DECRYPTED=true
-              break
-            fi
-          fi
-        done
-
-        # Try age-plugin-yubikey if identity files weren't sufficient
-        if [ "$DECRYPTED" = false ]; then
-          if command -v age-plugin-yubikey >/dev/null 2>&1; then
-            if rage -d -o "$PRIV_KEY" "$KEY_AGE" 2>/dev/null; then
-              DECRYPTED=true
-            fi
-          fi
-        fi
-
-        if [ "$DECRYPTED" = false ]; then
-          echo "WARNING: Failed silent decryption. Retrying with interactive output..." >&2
-          for id_candidate in "$HOME/.ssh/id_ed25519" "$HOME/.ssh/id_rsa"; do
-            if [ -f "$id_candidate" ]; then
-              if rage -d -i "$id_candidate" -o "$PRIV_KEY" "$KEY_AGE"; then
-                DECRYPTED=true
-                break
-              fi
-            fi
-          done
-        fi
-
-        if [ "$DECRYPTED" = false ]; then
-          echo "FATAL ERROR: Failed to decrypt '$KEY_AGE' using available SSH/YubiKey identities!" >&2
+        if ! master_decrypt "$KEY_AGE" "$PRIV_KEY"; then
+          echo "FATAL ERROR: Failed to decrypt '$KEY_AGE' with any master identity!" >&2
+          master_identity_hint
           echo "Refusing to overwrite existing host identity without the matching decryption key." >&2
           exit 1
         fi
@@ -328,7 +296,9 @@ in
 
         if command -v agenix >/dev/null 2>&1; then
           echo "==> Running agenix rekey for new host..."
+          prepare_backup_identity_slot
           agenix rekey || echo "WARNING: agenix rekey failed. Run 'just rs' manually before deployment." >&2
+          clear_backup_identity_slot
         fi
       fi
 
@@ -382,16 +352,27 @@ in
         RESTIC_ENV_FILE="nix/core/secrets/secret_files/restic_r2_env.age"
         RESTIC_PW=""
         if [ -f "$RESTIC_PASSWORD_FILE" ]; then
-          RESTIC_PW=$(rage -d -i "$HOME/.ssh/id_ed25519" "$RESTIC_PASSWORD_FILE" 2>/dev/null || true)
+          if ! master_decrypt "$RESTIC_PASSWORD_FILE" "$STAGING_DIR/.restic_password"; then
+            echo "FATAL ERROR: Could not decrypt $RESTIC_PASSWORD_FILE, so the backup cannot be restored." >&2
+            master_identity_hint
+            echo "Pass --no-restore to deliberately re-image without restoring state." >&2
+            exit 1
+          fi
+          RESTIC_PW=$(cat "$STAGING_DIR/.restic_password")
+          rm -f "$STAGING_DIR/.restic_password"
         fi
 
         if [ -f "$RESTIC_ENV_FILE" ]; then
-          RESTIC_ENV_CONTENT=$(rage -d -i "$HOME/.ssh/id_ed25519" "$RESTIC_ENV_FILE" 2>/dev/null || true)
-          if [ -n "$RESTIC_ENV_CONTENT" ]; then
-            set -a
-            eval "$RESTIC_ENV_CONTENT"
-            set +a
+          if ! master_decrypt "$RESTIC_ENV_FILE" "$STAGING_DIR/.restic_env"; then
+            echo "FATAL ERROR: Could not decrypt $RESTIC_ENV_FILE (backup repository credentials)." >&2
+            master_identity_hint
+            exit 1
           fi
+          set -a
+          # shellcheck disable=SC1091
+          . "$STAGING_DIR/.restic_env"
+          set +a
+          rm -f "$STAGING_DIR/.restic_env"
         fi
 
         if [ "$DRY_RUN" = true ]; then

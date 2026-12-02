@@ -14,6 +14,7 @@ in
     runtimeInputs =
       [
         pkgs.rage
+        pkgs.age-plugin-yubikey
         pkgs.openssh
         pkgs.coreutils
         pkgs.findutils
@@ -24,6 +25,16 @@ in
       set -euo pipefail
 
       ${keysLib.shellHelpers}
+
+      # `rekey-secrets edit <file>` runs `agenix edit` with the master identity slot prepared,
+      # so it works with a YubiKey or with AGE_MASTER_IDENTITY set to the backup key.
+      prepare_backup_identity_slot
+      trap clear_backup_identity_slot EXIT INT TERM
+      if [ "''${1:-}" = "edit" ]; then
+        shift
+        ${agenixBin} edit "$@"
+        exit $?
+      fi
 
       CHECK_ONLY=false
       PASSTHROUGH_ARGS=()
@@ -40,7 +51,7 @@ in
       echo "============================================================"
 
       TMP_DIR="$(mktemp -d -t nixos-rekey-verify.XXXXXXXXXX)"
-      trap 'rm -rf "$TMP_DIR"' EXIT INT TERM
+      trap 'rm -rf "$TMP_DIR"; clear_backup_identity_slot' EXIT INT TERM
       chmod 700 "$TMP_DIR"
 
       CHECK_FAILED=false
@@ -66,28 +77,9 @@ in
         fi
 
         decrypted_key="$TMP_DIR/''${host}_priv"
-        DECRYPTED=false
-
-        # Attempt decryption using user SSH identities
-        for id_file in "''${AGENIX_REKEY_PRIMARY_IDENTITY:-}" "$HOME/.ssh/id_ed25519" "$HOME/.ssh/id_rsa"; do
-          [ -n "$id_file" ] || continue
-          if [ -f "$id_file" ]; then
-            if rage -d -i "$id_file" -o "$decrypted_key" "$key_age" 2>/dev/null; then
-              DECRYPTED=true
-              break
-            fi
-          fi
-        done
-
-        # Attempt YubiKey if file identity failed
-        if [ "$DECRYPTED" = false ] && command -v age-plugin-yubikey >/dev/null 2>&1; then
-          if rage -d -o "$decrypted_key" "$key_age" 2>/dev/null; then
-            DECRYPTED=true
-          fi
-        fi
-
-        if [ "$DECRYPTED" = false ]; then
+        if ! master_decrypt "$key_age" "$decrypted_key"; then
           echo "[ERROR] $host: Failed to decrypt $key_age using available master identities!" >&2
+          master_identity_hint
           CHECK_FAILED=true
           continue
         fi
@@ -129,9 +121,9 @@ in
       echo "============================================================"
 
       if [ "''${#PASSTHROUGH_ARGS[@]}" -gt 0 ]; then
-        exec ${agenixBin} rekey "''${PASSTHROUGH_ARGS[@]}"
+        ${agenixBin} rekey "''${PASSTHROUGH_ARGS[@]}"
       else
-        exec ${agenixBin} rekey
+        ${agenixBin} rekey
       fi
     '';
   }
