@@ -6,71 +6,29 @@ _: {
     options."com.sun:auto-snapshot" = "false";
   };
 
-  # Workstation user persistent state under impermanence
+  # Persisted user state for the desktop applications this role installs (apps.nix, desktop.nix).
+  #
+  # Rules for everything under /persist/user:
+  #  - Only state of software NixOS installs: profiles, sessions, history, databases.
+  #  - Never configuration: that comes from home-manager. Where an app keeps config and state
+  #    in one folder, persist the folder and let home-manager own the config files inside it.
+  #  - Never credentials: those are agenix secrets (or a fresh login after boot).
+  # Each feature module persists its own tools' state next to where it installs them.
   environment.persistence."/persist/user".users.tghanken = {
     directories = [
-      # Browsers & Desktop GUI
+      # Browser profiles
       ".mozilla"
-      ".config/spotify"
       ".config/google-chrome"
       ".config/chromium"
-      ".config/ghostty"
+
+      # Communication & media app sessions
       ".config/Slack"
-      ".config/dconf"
-      ".config/cinnamon"
-      ".cinnamon"
-      ".local/share/cinnamon"
-      ".local/share/keyrings"
-      ".config/pulse"
-
-      # Antigravity IDE, agent brains, transcripts, and workspaces
-      ".gemini"
-      ".antigravity"
-      ".antigravity-ide"
-      ".config/Antigravity"
-      ".config/Antigravity IDE"
-
-      # Cloud, Kubernetes & Container Credentials
-      ".cloudflared"
-      ".kube"
-      ".docker"
-      ".config/gcloud"
-      ".railway"
-      ".talos"
-      ".fly"
-
-      # IDEs, Code Editors & Tooling
-      ".vscode"
-      ".vscode-shared"
-      ".config/Code"
-      ".cursor"
-      ".config/Cursor"
-      ".config/cursor"
-
-      # CLI & Shell Navigation State
-      ".local/share/zoxide"
-
-      # AI Runtimes & Agent Models
-      ".codex"
-      ".pi"
-      ".lmstudio"
-      ".config/LM Studio"
-      ".config/LM-Studio"
-      ".config/opencode"
-      ".local/share/opencode"
-      ".local/share/kilo"
-
-      # Communication & Meetings
-      ".thunderbird"
       ".config/teams-for-linux"
       ".zoom"
-    ];
+      ".config/spotify"
 
-    files = [
-      # Desktop Mime Associations & Meeting Configs
-      ".config/mimeapps.list"
-      ".config/zoom.conf"
-      ".config/zoomus.conf"
+      # GNOME keyring (secrets stored by desktop apps)
+      ".local/share/keyrings"
     ];
   };
 }

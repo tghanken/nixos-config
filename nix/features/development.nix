@@ -81,10 +81,17 @@ in {
       nix-direnv.enable = true;
     };
 
+    programs.gh = {
+      enable = true;
+      settings = {
+        git_protocol = "https";
+        aliases.co = "pr checkout";
+      };
+    };
+
     home.packages = with pkgs;
       [
         unstable.antigravity-ide-fhs
-        gh
         nil
         nixd
         # Language servers
@@ -122,9 +129,15 @@ in {
     };
   };
 
+  # State for the development tools installed above (config comes from home-manager).
   environment.persistence."/persist/user".users.tghanken.directories = [
-    ".local/share/direnv"
-    ".config/gh"
-    ".config/zed"
+    ".local/share/direnv" # allowed .envrc list
+    ".local/share/zed" # zed workspace db, installed extensions
+    ".pi" # pi agent sessions
+
+    # Antigravity IDE user data and workspaces
+    ".antigravity-ide"
+    ".config/Antigravity"
+    ".config/Antigravity IDE"
   ];
 }

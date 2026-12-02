@@ -30,6 +30,24 @@
   # Desktop monitors: default to unpinned / auto-detect at native 100% scale
   display.monitors = [];
 
+  # Game saves persisted and backed up (registry in nix/features/gaming.nix)
+  features.gaming.saves = [
+    "crusader-kings-3"
+    "hearts-of-iron-4"
+    "victoria-3"
+    "slay-the-spire-2"
+    "melvor-idle"
+    "melvor-idle-2"
+    "star-traders-2"
+    "motorsport-manager"
+    "shapez-2"
+    "voxel-tycoon"
+    "space-idle"
+    "battletech"
+    "upload-labs"
+    "startup-company"
+  ];
+
   services.github-runner-containers = {
     enable = true;
     runners = [

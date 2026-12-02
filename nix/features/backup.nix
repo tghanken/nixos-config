@@ -28,6 +28,25 @@
     );
 
   hasTier3Or4 = hasTier3 || hasTier4;
+
+  # Always excluded from user backups; modules add to this with features.backup.exclude.
+  baseExclude = [
+    "**/.cache"
+    "**/.local/share/Trash"
+    "**/target"
+    "**/node_modules"
+    "**/.direnv"
+    "**/.cargo/registry"
+    "**/.cargo/git"
+    "result"
+    "result-*"
+    "**/.stversions"
+    "**/.stfolder"
+    "**/.syncthing.*.tmp"
+    "**/*.sync-conflict-*"
+    "**/.local/share/syncthing"
+    "**/.config/syncthing"
+  ];
 in {
   options.features.backup = {
     enable = mkEnableOption "Declarative Restic backup client";
@@ -111,24 +130,8 @@ in {
 
     exclude = mkOption {
       type = types.listOf types.str;
-      default = [
-        "**/.cache"
-        "**/.local/share/Trash"
-        "**/target"
-        "**/node_modules"
-        "**/.direnv"
-        "**/.cargo/registry"
-        "**/.cargo/git"
-        "result"
-        "result-*"
-        "**/.stversions"
-        "**/.stfolder"
-        "**/.syncthing.*.tmp"
-        "**/*.sync-conflict-*"
-        "**/.local/share/syncthing"
-        "**/.config/syncthing"
-      ];
-      description = "List of glob patterns to exclude from backups.";
+      default = [];
+      description = "Extra glob patterns to exclude from user backups, on top of the built-in list.";
     };
 
     timerConfig = mkOption {
@@ -282,7 +285,7 @@ in {
           inherit (cfg) environmentFile;
           timerConfig = cfg.userTimerConfig;
           paths = cfg.userPaths;
-          inherit (cfg) exclude;
+          exclude = baseExclude ++ cfg.exclude;
           extraBackupArgs = ["--tag" "user" "--exclude-caches"] ++ cfg.extraBackupArgs;
           pruneOpts =
             if cfg.isPrimary
