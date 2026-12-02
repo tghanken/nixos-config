@@ -422,6 +422,31 @@ in
           --phases "install,reboot"
           "''${SSH_TIMEOUT_ARGS[@]}"
         )
+        # nixos-anywhere copies --extra-files as root. Hand each restored home under
+        # /persist/user back to its owner, using the uid/gid maps restored with the host
+        # state (/var/lib/nixos), so ids match what NixOS will assign on first boot.
+        UID_MAP="$STAGING_DIR/persist/host/var/lib/nixos/uid-map"
+        GID_MAP="$STAGING_DIR/persist/host/var/lib/nixos/gid-map"
+        if [ -d "$STAGING_DIR/persist/user/home" ]; then
+          for home_dir in "$STAGING_DIR"/persist/user/home/*/; do
+            [ -d "$home_dir" ] || continue
+            user_name="$(basename "$home_dir")"
+            user_uid=""
+            user_gid=""
+            if [ -f "$UID_MAP" ] && [ -f "$GID_MAP" ]; then
+              user_uid="$(jq -r --arg u "$user_name" '.[$u] // empty' "$UID_MAP")"
+              user_gid="$(jq -r '.users // empty' "$GID_MAP")"
+            fi
+            if [ -z "$user_uid" ] || [ -z "$user_gid" ]; then
+              echo "FATAL ERROR: Restored /persist/user/home/$user_name, but cannot determine its uid/gid" >&2
+              echo "from the restored /var/lib/nixos maps. Refusing to install a root-owned home." >&2
+              exit 1
+            fi
+            echo "==> Restored home /home/$user_name will be owned by $user_uid:$user_gid"
+            INSTALL_CMD+=(--chown "/persist/user/home/$user_name" "$user_uid:$user_gid")
+          done
+        fi
+
         if [ "$DEBUG" = true ]; then INSTALL_CMD+=(--debug); fi
         if [ ''${#EXTRA_ARGS[@]} -gt 0 ]; then INSTALL_CMD+=("''${EXTRA_ARGS[@]}"); fi
         INSTALL_CMD+=("$TARGET")
