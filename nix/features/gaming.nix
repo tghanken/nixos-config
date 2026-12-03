@@ -57,5 +57,12 @@ in {
 
     environment.persistence."/persist/user".users.tghanken.directories =
       lib.concatMap (game: saveRegistry.${game}) cfg.saves;
+
+    # Persisted, but not uploaded: the games rebuild these themselves.
+    features.backup.exclude = map (d: "/persist/user/home/tghanken/.local/share/Paradox Interactive/*/${d}") [
+      "shadercache"
+      ".launcher-cache"
+      "logs"
+    ];
   };
 }

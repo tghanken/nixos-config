@@ -50,7 +50,29 @@ in {
   systemd.tmpfiles.rules = [
     "L ${home}/.lmstudio/models - - - - /data/models"
   ];
-  features.backup.exclude = ["**/.lmstudio/models"];
+
+  # Persisted across reboots, but never uploaded: anything that can be downloaded or
+  # regenerated (runtimes, plugins, caches, logs).
+  features.backup.exclude = let
+    p = "/persist/user${home}";
+  in [
+    "${p}/.lmstudio/models"
+    "${p}/.lmstudio/extensions" # llama.cpp runtimes
+    "${p}/.lmstudio/.internal"
+    "${p}/.lmstudio/server-logs"
+    "${p}/.codex/cache"
+    "${p}/.codex/.tmp"
+    "${p}/.codex/tmp"
+    "${p}/.codex/plugins"
+    "${p}/.codex/log"
+    "${p}/.claude/plugins"
+    "${p}/.claude/cache"
+    "${p}/.claude/jobs/*/tmp"
+    "${p}/.gemini/tmp"
+    "${p}/.gemini/antigravity-cli/bin"
+    "${p}/.gemini/antigravity-cli/builtin"
+    "${p}/.gemini/antigravity-cli/cache"
+  ];
 
   # Agent conversation history and app state (config comes from home-manager).
   environment.persistence."/persist/user".users.tghanken.directories = [

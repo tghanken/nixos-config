@@ -128,4 +128,13 @@ in {
     ".local/share/zed" # zed workspace db, installed extensions
     ".pi" # pi agent sessions
   ];
+
+  # Persisted, but not uploaded: zed downloads these again on demand.
+  features.backup.exclude = map (d: "/persist/user/home/tghanken/.local/share/zed/${d}") [
+    "extensions"
+    "languages"
+    "node"
+    "external_agents"
+    "logs"
+  ];
 }

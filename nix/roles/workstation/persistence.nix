@@ -31,4 +31,22 @@ _: {
       ".local/share/keyrings"
     ];
   };
+
+  # Persisted, but not uploaded: Chromium-based caches and store-installed extensions are
+  # downloaded or rebuilt again. Profiles, sessions, IndexedDB and extension settings stay.
+  features.backup.exclude = let
+    apps = [".config/google-chrome" ".config/chromium" ".config/Slack" ".config/teams-for-linux"];
+    caches = [
+      "Cache"
+      "Code Cache"
+      "GPUCache"
+      "DawnGraphiteCache"
+      "DawnWebGPUCache"
+      "Service Worker/CacheStorage"
+      "Service Worker/ScriptCache"
+      "component_crx_cache"
+      "Extensions"
+    ];
+  in
+    builtins.concatMap (app: map (c: "/persist/user/home/tghanken/${app}/**/${c}") caches) apps;
 }
