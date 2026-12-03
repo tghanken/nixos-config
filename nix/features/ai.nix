@@ -17,6 +17,13 @@ in {
       codex
       herdr
     ]);
+  # Binary cache for the llm-agents flake (same values its nixConfig asks for), so the
+  # daemon substitutes claude-code, codex, etc. instead of building them.
+  nix.settings = {
+    substituters = ["https://cache.numtide.com"];
+    trusted-public-keys = ["niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g="];
+  };
+
   hardware.graphics.extraPackages = with pkgs; [
     # Currently ai profile is only used on amd. If I get a nvidia device, refactor this.
     rocmPackages.clr.icd

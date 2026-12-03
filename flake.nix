@@ -83,7 +83,8 @@
 
     llm-agents = {
       url = "github:numtide/llm-agents.nix";
-      inputs.nixpkgs.follows = "nixpkgs-unstable";
+      # Not following our nixpkgs: its own pin is what cache.numtide.com builds against,
+      # so packages substitute instead of compiling (and breaking) locally.
       inputs.systems.follows = "systems";
       inputs.flake-parts.follows = "flake-parts";
     };

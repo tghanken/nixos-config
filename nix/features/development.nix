@@ -78,7 +78,9 @@ in {
     programs.gh = {
       enable = true;
       settings = {
-        git_protocol = "https";
+        # config.yml is a read-only home-manager file: `gh auth login` cannot change this,
+        # so choose the same protocol (SSH) when it asks.
+        git_protocol = "ssh";
         aliases.co = "pr checkout";
       };
     };
@@ -127,6 +129,7 @@ in {
     ".local/share/direnv" # allowed .envrc list
     ".local/share/zed" # zed workspace db, installed extensions
     ".pi" # pi agent sessions
+    ".config/gh" # hosts.yml (logged-in accounts; the token itself is in the GNOME keyring)
   ];
 
   # Persisted, but not uploaded: zed downloads these again on demand.

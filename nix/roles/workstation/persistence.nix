@@ -27,13 +27,23 @@ _: {
       ".zoom"
       ".config/spotify"
 
+      # Launchers and icons apps create for themselves (Steam game shortcuts, Claude Code's
+      # login callback handler). mimeapps.list inside stays owned by home-manager.
+      ".local/share/applications"
+      ".local/share/icons"
+
       # GNOME keyring (secrets stored by desktop apps)
       ".local/share/keyrings"
+
+      # Nix CLI: flake nixConfig values accepted as trusted (trusted-settings.json), repl history
+      ".local/share/nix"
     ];
   };
 
-  # Persisted, but not uploaded: Chromium-based caches and store-installed extensions are
-  # downloaded or rebuilt again. Profiles, sessions, IndexedDB and extension settings stay.
+  # Persisted, but not uploaded: Chromium-based caches are downloaded or rebuilt again.
+  # Profiles, sessions, IndexedDB, extensions and their settings stay. Installed extensions
+  # (Extensions/) must be backed up: Chrome does not re-download missing extension files, it
+  # marks the extension corrupted.
   features.backup.exclude = let
     apps = [".config/google-chrome" ".config/chromium" ".config/Slack" ".config/teams-for-linux"];
     caches = [
@@ -48,7 +58,6 @@ _: {
       "ShaderCache"
       "component_crx_cache"
       "extensions_crx_cache"
-      "Extensions"
       # Components Chromium downloads on its own (models, TTS engine, block lists)
       "screen_ai"
       "optimization_guide_model_store"
