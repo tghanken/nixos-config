@@ -58,8 +58,7 @@ in {
   environment.persistence."/persist/user".users.tghanken.directories = [
     ".claude" # Claude Code (CLAUDE_CONFIG_DIR)
     ".codex"
-    ".gemini" # antigravity-cli / Gemini state
-    ".antigravity"
+    ".gemini" # antigravity-cli state (.gemini/antigravity-cli)
     ".local/share/opencode"
     ".local/state/opencode"
     ".local/state/herdr"

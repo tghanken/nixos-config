@@ -1,17 +1,11 @@
 {
   inputs,
   pkgs,
-  lib,
   ...
 }: let
   llm-agents = inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system};
   unstable = import inputs.nixpkgs-unstable {
     system = pkgs.stdenv.hostPlatform.system;
-    config.allowUnfreePredicate = pkg:
-      builtins.elem (lib.getName pkg) [
-        "antigravity"
-        "antigravity-ide"
-      ];
   };
 in {
   # System development tooling
@@ -91,7 +85,6 @@ in {
 
     home.packages = with pkgs;
       [
-        unstable.antigravity-ide-fhs
         nil
         nixd
         # Language servers
@@ -134,10 +127,5 @@ in {
     ".local/share/direnv" # allowed .envrc list
     ".local/share/zed" # zed workspace db, installed extensions
     ".pi" # pi agent sessions
-
-    # Antigravity IDE user data and workspaces
-    ".antigravity-ide"
-    ".config/Antigravity"
-    ".config/Antigravity IDE"
   ];
 }

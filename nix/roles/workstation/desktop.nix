@@ -11,7 +11,6 @@
         "google-chrome.desktop"
         "com.mitchellh.ghostty.desktop"
         "dev.zed.Zed.desktop"
-        "antigravity-ide.desktop"
         "slack.desktop"
         "spotify.desktop"
       ];
