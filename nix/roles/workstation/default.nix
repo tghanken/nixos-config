@@ -13,6 +13,9 @@
   # Storage role
   storage.role = "workstation";
 
+  # List secrets of the whole repo that need rotating at the start of each shell
+  secretRotation.warn = true;
+
   # Workstations (especially laptops) retain auto-upgrade when online
   system.autoUpgrade.enable = lib.mkDefault true;
 
