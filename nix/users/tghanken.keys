@@ -1,0 +1,5 @@
+# SSH public keys allowed to log in as tghanken (and root, for deploys) on every host.
+# These are per-host user keys, deployed with agenix from nix/hosts/<host>/user-ssh/.
+# They are NOT master keys: master age recipients live in tghanken.master-recipients.
+ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJahOB8o7CNJUTL/cmJL5QocQ0Os+BenLsjI6kOCHsHD tghanken@hercules
+ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAQxuLKKfhhB1rHkkHd0RWtammfLAfbUX7Tm/DHSB7yp tghanken@pegasus

@@ -1,0 +1,88 @@
+# Serve AI Models
+{
+  inputs,
+  pkgs,
+  ...
+}: let
+  home = "/home/tghanken";
+in {
+  environment.systemPackages =
+    [
+      pkgs.lmstudio
+      pkgs.ripgrep
+    ]
+    ++ (with inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}; [
+      antigravity-cli
+      claude-code
+      codex
+      herdr
+    ]);
+  hardware.graphics.extraPackages = with pkgs; [
+    # Currently ai profile is only used on amd. If I get a nvidia device, refactor this.
+    rocmPackages.clr.icd
+  ];
+
+  disko.devices.zpool.zroot.datasets."cache/models" = {
+    type = "zfs_fs";
+    mountpoint = "/data/models";
+    options."com.sun:auto-snapshot" = "false";
+  };
+
+  home-manager.users.tghanken = {
+    # Keep all Claude Code state, including .claude.json, inside the persisted ~/.claude.
+    # Claude rewrites .claude.json by atomic rename, which fails on a bind-mounted single file.
+    home.sessionVariables.CLAUDE_CONFIG_DIR = "${home}/.claude";
+
+    xdg.configFile."herdr/config.toml".text = ''
+      onboarding = false
+
+      [theme]
+      name = "catppuccin"
+      auto_switch = false
+
+      [ui]
+      agent_panel_sort = "priority"
+    '';
+  };
+
+  # LM Studio models live on the unsnapshotted, unbacked-up models dataset: they are large
+  # and can always be downloaded again. `L` only creates the link if nothing is there yet.
+  systemd.tmpfiles.rules = [
+    "L ${home}/.lmstudio/models - - - - /data/models"
+  ];
+
+  # Persisted across reboots, but never uploaded: anything that can be downloaded or
+  # regenerated (runtimes, plugins, caches, logs).
+  features.backup.exclude = let
+    p = "/persist/user${home}";
+  in [
+    "${p}/.lmstudio/models"
+    "${p}/.lmstudio/extensions" # llama.cpp runtimes
+    "${p}/.lmstudio/.internal"
+    "${p}/.lmstudio/server-logs"
+    "${p}/.lmstudio/bin" # lms CLI
+    "${p}/.codex/cache"
+    "${p}/.codex/.tmp"
+    "${p}/.codex/tmp"
+    "${p}/.codex/plugins"
+    "${p}/.codex/log"
+    "${p}/.claude/plugins"
+    "${p}/.claude/cache"
+    "${p}/.claude/jobs/*/tmp"
+    "${p}/.gemini/tmp"
+    "${p}/.gemini/antigravity-cli/bin"
+    "${p}/.gemini/antigravity-cli/builtin"
+    "${p}/.gemini/antigravity-cli/cache"
+  ];
+
+  # Agent conversation history and app state (config comes from home-manager).
+  environment.persistence."/persist/user".users.tghanken.directories = [
+    ".claude" # Claude Code (CLAUDE_CONFIG_DIR)
+    ".codex"
+    ".gemini" # antigravity-cli state (.gemini/antigravity-cli)
+    ".local/state/herdr"
+    ".lmstudio"
+    ".config/LM Studio"
+    ".config/LM-Studio"
+  ];
+}

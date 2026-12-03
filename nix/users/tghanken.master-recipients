@@ -1,0 +1,10 @@
+# Master age recipients for tghanken.
+# Every master-encrypted file (nix/core/secrets/secret_files/*.age, nix/hosts/*/key.age,
+# nix/hosts/*/syncthing/key.age) is encrypted to all of these. Any one of them can decrypt.
+#
+# YubiKey 5 NFC (serial 20572006, PIV slot 1): nix/users/master-identities/yubikey-5nfc.pub
+age1yubikey1qftz3gk8545ykl3v4k7rz7nhcxtuqt8lttwq6389s456srruapxmc2tlp5s
+# YubiKey 5C NFC (serial 19325438, PIV slot 1): nix/users/master-identities/yubikey-5cnfc.pub
+age1yubikey1q0me3vzls2vfdx0nqycpg2xpxg93k0tjr3lt9z2gyqtx34xwdcfkgyhsu00
+# Offline backup key (plain age identity, stored in Bitwarden; never kept on a host)
+age1uedls5pmk5q982wd57ltu05es06q9xq4m2lg5cvhhxgl3jjxg9asqznjgc

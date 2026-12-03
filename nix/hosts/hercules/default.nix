@@ -1,0 +1,73 @@
+{inputs, ...}: {
+  imports = [
+    # Hardware additions
+    inputs.nixos-hardware.nixosModules.framework-desktop-amd-ai-max-300-series
+
+    # Role
+    ../../roles/workstation.nix
+
+    # Features
+    ../../features/ai.nix
+    ../../features/development.nix
+    ../../features/gaming.nix
+
+    # Services
+    ../../services/github-runner.nix
+  ];
+
+  networking.hostId = "c1c4e9e4";
+  system.stateVersion = "25.11";
+
+  storage.disks = [
+    "/dev/disk/by-id/nvme-WD_BLACK_SN7100_1TB_25360M801190"
+    "/dev/disk/by-id/nvme-WD_BLACK_SN7100_1TB_25360M801886"
+  ];
+  storage.swap = {
+    zfsEnd = "-140G";
+    encryptedSize = "10G";
+  };
+
+  # Desktop monitors: default to unpinned / auto-detect at native 100% scale
+  display.monitors = [];
+
+  # Game saves persisted and backed up (registry in nix/features/gaming.nix)
+  features.gaming.saves = [
+    "crusader-kings-3"
+    "hearts-of-iron-4"
+    "victoria-3"
+    "slay-the-spire-2"
+    "melvor-idle"
+    "melvor-idle-2"
+    "star-traders-2"
+    "motorsport-manager"
+    "shapez-2"
+    "voxel-tycoon"
+    "space-idle"
+    "battletech"
+    "upload-labs"
+    "startup-company"
+  ];
+
+  services.github-runner-containers = {
+    enable = true;
+    runners = [
+      {
+        owner = "tghanken";
+        repo = "nixos-config";
+        num = 4;
+      }
+      {
+        owner = "tghanken";
+        repo = "seneschal";
+        num = 4;
+      }
+      {
+        owner = "actionable-work";
+        repo = "actionable";
+        num = 4;
+      }
+    ];
+    extraLabels = ["nixos"];
+    niks3.uploader.server = "https://niks3-server.actionable-internal.work";
+  };
+}

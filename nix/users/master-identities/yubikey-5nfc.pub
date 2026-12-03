@@ -1,0 +1,7 @@
+#       Serial: 20572006, Slot: 1
+#         Name: tghanken-master-5nfc
+#      Created: Wed, 02 Dec 2026 22:40:00 +0000
+#   PIN policy: Once   (A PIN is required once per session, if set)
+# Touch policy: Cached (A physical touch is required for decryption, and is cached for 15 seconds)
+#    Recipient: age1yubikey1qftz3gk8545ykl3v4k7rz7nhcxtuqt8lttwq6389s456srruapxmc2tlp5s
+AGE-PLUGIN-YUBIKEY-1VMNNJQVZU0V05UQTEW8G2
