@@ -14,9 +14,7 @@ in {
     ++ (with inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}; [
       antigravity-cli
       claude-code
-      opencode
       codex
-      jules
       herdr
     ]);
   hardware.graphics.extraPackages = with pkgs; [
@@ -59,8 +57,6 @@ in {
     ".claude" # Claude Code (CLAUDE_CONFIG_DIR)
     ".codex"
     ".gemini" # antigravity-cli state (.gemini/antigravity-cli)
-    ".local/share/opencode"
-    ".local/state/opencode"
     ".local/state/herdr"
     ".lmstudio"
     ".config/LM Studio"
