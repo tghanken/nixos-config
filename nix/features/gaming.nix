@@ -28,6 +28,7 @@
     battletech = [".config/unity3d/Harebrained Schemes/BATTLETECH" "My Games/BattleTech"];
     upload-labs = [".local/share/Upload Labs"];
     startup-company = [".config/unity3d/2Awesome Partners/Startup Company"];
+    menace = [".config/unity3d/Overhype Studios/Menace"];
   };
 in {
   options.features.gaming.saves = mkOption {
@@ -55,8 +56,13 @@ in {
       options."com.sun:auto-snapshot" = "false";
     };
 
+    desktop.pinnedApps = lib.mkAfter ["steam.desktop"];
+
+    # ~/.steam holds registry.vdf (AutoLoginUser, RememberPassword) and the runtime symlinks
+    # into ~/.local/share/Steam. Without it Steam forgets who to log in as after every boot.
     environment.persistence."/persist/user".users.tghanken.directories =
-      lib.concatMap (game: saveRegistry.${game}) cfg.saves;
+      [".steam"]
+      ++ lib.concatMap (game: saveRegistry.${game}) cfg.saves;
 
     # Persisted, but not uploaded: the games rebuild these themselves.
     features.backup.exclude = map (d: "/persist/user/home/tghanken/.local/share/Paradox Interactive/*/${d}") [

@@ -57,6 +57,11 @@
   };
   gitignoredExcludeFile = "/run/restic-backups-user-state/gitignored-excludes";
   gitignoreKeepFile = pkgs.writeText "backup-gitignore-keep" (lib.concatLines cfg.gitignoreKeep);
+
+  # Both backups (and other hosts' backups) share one repository, and the primary prunes after
+  # each run. Prune needs an exclusive lock, so wait for the other job instead of failing
+  # with exit code 11 when the host and user timers overlap.
+  retryLock = ["--retry-lock 2h"];
 in {
   options.features.backup = {
     enable = mkEnableOption "Declarative Restic backup client";
@@ -294,10 +299,10 @@ in {
           inherit (cfg) environmentFile;
           inherit (cfg) timerConfig;
           inherit (cfg) paths;
-          extraBackupArgs = ["--tag" "host" "--exclude-caches"] ++ cfg.extraBackupArgs;
+          extraBackupArgs = ["--tag" "host" "--exclude-caches"] ++ retryLock ++ cfg.extraBackupArgs;
           pruneOpts =
             if cfg.isPrimary
-            then cfg.pruneOpts
+            then retryLock ++ cfg.pruneOpts
             else [];
           initialize = true;
         };
@@ -315,17 +320,12 @@ in {
           '';
           extraBackupArgs =
             ["--tag" "user" "--exclude-caches"]
+            ++ retryLock
             ++ lib.optionals (cfg.gitignoreRoots != []) ["--exclude-file=${gitignoredExcludeFile}"]
             ++ cfg.extraBackupArgs;
           pruneOpts =
             if cfg.isPrimary
-            then [
-              "--group-by"
-              "host,paths"
-              "--keep-daily 7"
-              "--keep-weekly 4"
-              "--keep-monthly 12"
-            ]
+            then retryLock ++ cfg.pruneOpts
             else [];
           initialize = true;
         };

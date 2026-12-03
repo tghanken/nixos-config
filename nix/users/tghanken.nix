@@ -118,6 +118,7 @@ in {
         [
           ".local/state/ssh" # known_hosts
           ".local/state/bash" # shell history
+          ".config/jj/repos" # per-repo config (jj config set --repo), kept outside .jj since jj 0.3x
         ]
         ++ lib.optionals isWorkstation [
           "Documents"

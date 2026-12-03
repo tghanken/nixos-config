@@ -6,15 +6,10 @@
   options.desktop = {
     pinnedApps = lib.mkOption {
       type = lib.types.listOf lib.types.str;
-      default = [
-        "nemo.desktop"
-        "google-chrome.desktop"
-        "com.mitchellh.ghostty.desktop"
-        "dev.zed.Zed.desktop"
-        "slack.desktop"
-        "spotify.desktop"
-      ];
-      description = "List of .desktop application IDs pinned to the Cinnamon desktop panel.";
+      description = ''
+        List of .desktop application IDs pinned to the Cinnamon desktop panel.
+        Definitions merge, so feature modules can append their own apps (use lib.mkAfter).
+      '';
     };
 
     favoriteApps = lib.mkOption {
@@ -25,6 +20,15 @@
   };
 
   config = {
+    desktop.pinnedApps = [
+      "nemo.desktop"
+      "google-chrome.desktop"
+      "com.mitchellh.ghostty.desktop"
+      "dev.zed.Zed.desktop"
+      "slack.desktop"
+      "spotify.desktop"
+    ];
+
     # Enable the X11 windowing system with Cinnamon desktop.
     services.xserver = {
       enable = true;

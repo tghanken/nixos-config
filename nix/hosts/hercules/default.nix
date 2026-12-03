@@ -46,6 +46,7 @@
     "battletech"
     "upload-labs"
     "startup-company"
+    "menace"
   ];
 
   services.github-runner-containers = {

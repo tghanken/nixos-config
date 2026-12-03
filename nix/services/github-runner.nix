@@ -18,6 +18,11 @@ top @ {
   inherit (lib) types mkOption mkIf mkMerge listToAttrs nameValuePair optionalAttrs optionals unique groupBy mapAttrsToList concatMap range;
   cfg = config.services.github-runner-containers;
 
+  # GitHub refuses runners a few releases behind ("Runner version ... is deprecated and cannot
+  # receive messages"), and nixpkgs disables self-update. Track nixos-unstable for the runner
+  # only; bump it with `nix flake update nixpkgs-unstable` when runners go offline.
+  runnerPackage = inputs.nixpkgs-unstable.legacyPackages.${pkgs.stdenv.hostPlatform.system}.github-runner;
+
   runnerUser = "github-runner";
   encryptedPath = ../core/secrets/secret_files;
 
@@ -249,6 +254,7 @@ top @ {
             name = runnerGithubName runner index;
             url = runnerUrl runner;
             extraPackages = [nixEvalJobsCapped pkgs.nix-eval-jobs] ++ cfg.extraPackages;
+            package = runnerPackage;
             user = runnerUser;
             group = runnerUser;
             inherit tokenFile;
