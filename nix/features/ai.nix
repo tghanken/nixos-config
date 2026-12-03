@@ -40,6 +40,8 @@ in {
     # Claude rewrites .claude.json by atomic rename, which fails on a bind-mounted single file.
     home.sessionVariables.CLAUDE_CONFIG_DIR = "${home}/.claude";
 
+    # herdr writes a default config.toml if it starts before home-manager has linked this one.
+    xdg.configFile."herdr/config.toml".force = true;
     xdg.configFile."herdr/config.toml".text = ''
       onboarding = false
 
@@ -76,6 +78,8 @@ in {
     "${p}/.claude/plugins"
     "${p}/.claude/cache"
     "${p}/.claude/jobs/*/tmp"
+    "${p}/.config/herdr/*.log"
+    "${p}/.config/herdr/*.sock"
     "${p}/.gemini/tmp"
     "${p}/.gemini/antigravity-cli/bin"
     "${p}/.gemini/antigravity-cli/builtin"
@@ -88,6 +92,9 @@ in {
     ".codex"
     ".gemini" # antigravity-cli state (.gemini/antigravity-cli)
     ".local/state/herdr"
+    # herdr keeps workspaces/tabs/agents (session.json, session-snapshots/) next to its config;
+    # home-manager still owns config.toml inside.
+    ".config/herdr"
     ".lmstudio"
     ".config/LM Studio"
     ".config/LM-Studio"

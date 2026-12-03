@@ -84,6 +84,9 @@ in {
         aliases.co = "pr checkout";
       };
     };
+    # ~/.config/gh is persisted (for hosts.yml), and gh writes its own config.yml there whenever
+    # it finds none. Replace that file instead of failing the whole home-manager activation.
+    xdg.configFile."gh/config.yml".force = true;
 
     home.packages = with pkgs;
       [
