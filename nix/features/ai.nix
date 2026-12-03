@@ -60,6 +60,7 @@ in {
     "${p}/.lmstudio/extensions" # llama.cpp runtimes
     "${p}/.lmstudio/.internal"
     "${p}/.lmstudio/server-logs"
+    "${p}/.lmstudio/bin" # lms CLI
     "${p}/.codex/cache"
     "${p}/.codex/.tmp"
     "${p}/.codex/tmp"

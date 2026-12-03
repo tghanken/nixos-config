@@ -127,6 +127,20 @@ in {
         ];
     }
 
+    # Repos are backed up without their gitignored build output and dependencies, except
+    # files that cannot be fetched again.
+    (lib.optionalAttrs (options ? features && options.features ? backup) {
+      features.backup = lib.mkIf isWorkstation {
+        gitignoreRoots = ["/persist/user${home}/Repos"];
+        gitignoreKeep = [
+          "*/.env*" # local credentials, until they move to agenix
+          "*token"
+          "*/bloomery/benchmarks/results*"
+          "*/bloomery/benchmarks/.work*"
+        ];
+      };
+    })
+
     (lib.optionalAttrs hasAgenix {
       age.secrets = {
         tghanken_ssh_key = lib.mkIf hasUserSshKey {

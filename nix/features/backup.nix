@@ -47,6 +47,16 @@
     "**/.local/share/syncthing"
     "**/.config/syncthing"
   ];
+
+  # Gitignored paths in repositories are build output and dependencies: excluded from user
+  # backups. The list is generated right before each backup run.
+  gitignoredExcludes = pkgs.writeShellApplication {
+    name = "backup-gitignored-excludes";
+    runtimeInputs = with pkgs; [git findutils coreutils gnused gnugrep];
+    text = builtins.readFile ./backup-gitignored-excludes.sh;
+  };
+  gitignoredExcludeFile = "/run/restic-backups-user-state/gitignored-excludes";
+  gitignoreKeepFile = pkgs.writeText "backup-gitignore-keep" (lib.concatLines cfg.gitignoreKeep);
 in {
   options.features.backup = {
     enable = mkEnableOption "Declarative Restic backup client";
@@ -132,6 +142,20 @@ in {
       type = types.listOf types.str;
       default = [];
       description = "Extra glob patterns to exclude from user backups, on top of the built-in list.";
+    };
+
+    gitignoreRoots = mkOption {
+      type = types.listOf types.str;
+      default = [];
+      example = ["/persist/user/home/alice/Repos"];
+      description = "Directories whose git/jj repositories have their gitignored paths excluded from user backups.";
+    };
+
+    gitignoreKeep = mkOption {
+      type = types.listOf types.str;
+      default = [];
+      example = ["*/.env*"];
+      description = "Bash globs, matched against full paths, of gitignored paths that are backed up anyway because they cannot be regenerated.";
     };
 
     timerConfig = mkOption {
@@ -286,7 +310,13 @@ in {
           timerConfig = cfg.userTimerConfig;
           paths = cfg.userPaths;
           exclude = baseExclude ++ cfg.exclude;
-          extraBackupArgs = ["--tag" "user" "--exclude-caches"] ++ cfg.extraBackupArgs;
+          backupPrepareCommand = mkIf (cfg.gitignoreRoots != []) ''
+            ${lib.getExe gitignoredExcludes} ${gitignoredExcludeFile} ${gitignoreKeepFile} ${lib.escapeShellArgs cfg.gitignoreRoots}
+          '';
+          extraBackupArgs =
+            ["--tag" "user" "--exclude-caches"]
+            ++ lib.optionals (cfg.gitignoreRoots != []) ["--exclude-file=${gitignoredExcludeFile}"]
+            ++ cfg.extraBackupArgs;
           pruneOpts =
             if cfg.isPrimary
             then [

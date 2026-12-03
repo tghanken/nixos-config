@@ -44,8 +44,20 @@ _: {
       "DawnWebGPUCache"
       "Service Worker/CacheStorage"
       "Service Worker/ScriptCache"
+      "GrShaderCache"
+      "ShaderCache"
       "component_crx_cache"
+      "extensions_crx_cache"
       "Extensions"
+      # Components Chromium downloads on its own (models, TTS engine, block lists)
+      "screen_ai"
+      "optimization_guide_model_store"
+      "WasmTtsEngine"
+      "Safe Browsing"
+      "CertificateRevocation"
+      # Diagnostics nobody restores
+      "Crash Reports"
+      "logs"
     ];
   in
     builtins.concatMap (app: map (c: "/persist/user/home/tghanken/${app}/**/${c}") caches) apps;
