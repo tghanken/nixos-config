@@ -5,6 +5,7 @@
   ...
 }: let
   email = "tghanken@gmail.com";
+  workEmail = "taylor.hanken@actionable.work";
   name = "Taylor Hanken";
   home = "/home/tghanken";
 
@@ -55,6 +56,15 @@ in {
               inherit name email;
             };
           };
+          # actionable-work repositories are public and their history uses the work address.
+          includes =
+            map (url: {
+              condition = "hasconfig:remote.*.url:${url}";
+              contents.user.email = workEmail;
+            }) [
+              "git@github.com:actionable-work/**"
+              "https://github.com/actionable-work/**"
+            ];
         };
 
         programs.jujutsu = {
@@ -63,6 +73,13 @@ in {
             user = {
               inherit name email;
             };
+            # jj cannot match on remotes; every actionable-work checkout lives here.
+            "--scope" = [
+              {
+                "--when".repositories = ["~/Repos/actionable"];
+                user.email = workEmail;
+              }
+            ];
             revset-aliases = {
               "closest_merge(to)" = "heads(::to & merges())";
             };
@@ -100,7 +117,8 @@ in {
         programs.bash.historyFile = "${home}/.local/state/bash/history";
 
         programs.bash.initExtra = lib.mkIf hasGhToken ''
-          if [ -r ${config.age.secrets.gh_token_tghanken.path} ]; then
+          # An OpenRig seat already has its own GH_TOKEN; keep it.
+          if [ -z "''${GH_TOKEN:-}" ] && [ -r ${config.age.secrets.gh_token_tghanken.path} ]; then
             GH_TOKEN="$(< ${config.age.secrets.gh_token_tghanken.path})"
             export GH_TOKEN
           fi
