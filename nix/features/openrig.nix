@@ -34,6 +34,17 @@
     lib.makeBinPath ([openrig pkgs.nodejs_22 pkgs.python3 pkgs.tmux agents.herdr runtimePackage]
       ++ lib.optional hindsightEnabled codexHindsightWrapper);
 
+  # OpenRig's default port; nothing here overrides it.
+  daemonPort = 7433;
+  # Shared by the daemon and `rig start`, which must find the same home and tmux server.
+  daemonEnvironment = [
+    "PATH=${daemonPath}:/etc/profiles/per-user/${user}/bin:/run/current-system/sw/bin"
+    "OPENRIG_HOME=%h/.openrig"
+    "OPENRIG_BIND_HOST=127.0.0.1"
+    "OPENRIG_TMUX_SERVER=isolated"
+    "OPENRIG_PROVIDER_SELECTED=${runtime}"
+  ];
+
   # GitHub token for seats: a fine-grained PAT for every actionable-work repository.
   # Create it with: just edit-secret openrig_gh_token && just rekey-secrets
   ghTokenAge = ../core/secrets/secret_files/openrig_gh_token.age;
@@ -137,18 +148,37 @@ in {
           Type = "exec";
           ExecStart = "${lib.getExe pkgs.nodejs_22} ${openrig}/lib/openrig/node_modules/@openrig/cli/daemon/dist/index.js";
           WorkingDirectory = "%h";
-          Environment = [
-            "PATH=${daemonPath}:/etc/profiles/per-user/${user}/bin:/run/current-system/sw/bin"
-            "OPENRIG_HOME=%h/.openrig"
-            "OPENRIG_BIND_HOST=127.0.0.1"
-            "OPENRIG_TMUX_SERVER=isolated"
-            "OPENRIG_PROVIDER_SELECTED=${runtime}"
-          ];
+          Environment = daemonEnvironment;
           UMask = "0077";
           Restart = "on-failure";
           RestartPreventExitStatus = 69;
           # Seats in tmux survive a daemon restart.
           KillMode = "process";
+        };
+        Install.WantedBy = ["default.target"];
+      };
+
+      # Bring back every rig that was running before a reboot. `--last` leaves rigs stopped on
+      # purpose (rig down, rig seat stop) down, and skips rigs that are already running, so a
+      # rerun (e.g. after a daemon restart) is harmless. The kernel is the daemon's own job.
+      systemd.user.services.openrig-restore = {
+        Unit = {
+          Description = "Restore OpenRig rigs that were last running";
+          Requires = ["openrig-daemon.service"];
+          After = ["openrig-daemon.service"];
+        };
+        Service = {
+          Type = "oneshot";
+          RemainAfterExit = true;
+          WorkingDirectory = "%h";
+          Environment = daemonEnvironment;
+          UMask = "0077";
+          # rig start starts a daemon of its own when it reads the last boot's daemon.json as
+          # stale, so wait until the systemd daemon answers before running it.
+          ExecStartPre = "${lib.getExe pkgs.curl} --fail --silent --show-error --output /dev/null --max-time 5 --retry 60 --retry-delay 2 --retry-connrefused --retry-all-errors http://127.0.0.1:${toString daemonPort}/healthz";
+          ExecStart = "${openrig}/bin/rig start --last";
+          # Restores run one at a time; each seat can take a while to come back.
+          TimeoutStartSec = "30min";
         };
         Install.WantedBy = ["default.target"];
       };
