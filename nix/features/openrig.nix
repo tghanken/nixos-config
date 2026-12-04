@@ -24,7 +24,59 @@
       else null;
   };
   state = "${userPersistPath}${config.users.users.${user}.home}/.openrig";
-  daemonPath = lib.makeBinPath [openrig pkgs.nodejs_22 pkgs.tmux agents.herdr runtimePackage];
+  # A launch_wrapper that gives each Codex seat its own Hindsight bank. Copied from
+  # actionable-work/openrig-pipelines pipeline/hindsight/codex-hindsight-wrapper; keep in step.
+  codexHindsightWrapper = pkgs.writeShellScriptBin "codex-hindsight-wrapper" (builtins.readFile ./codex-hindsight-wrapper.sh);
+
+  # Seats inherit this PATH. OpenRig's refocus hook runs `python3` by name, and OpenRig
+  # finds a bare launch_wrapper command on it.
+  daemonPath =
+    lib.makeBinPath ([openrig pkgs.nodejs_22 pkgs.python3 pkgs.tmux agents.herdr runtimePackage]
+      ++ lib.optional hindsightEnabled codexHindsightWrapper);
+
+  # GitHub token for seats: a fine-grained PAT for every actionable-work repository.
+  # Create it with: just edit-secret openrig_gh_token && just rekey-secrets
+  ghTokenAge = ../core/secrets/secret_files/openrig_gh_token.age;
+  hasGhToken = builtins.pathExists ghTokenAge;
+
+  # Seats have no session bus, so gh cannot read its keyring login there. Inside a seat
+  # (OPENRIG_NODE_ID is set) this gh reads the seat token instead; elsewhere it is plain gh.
+  # git's credential helper runs this gh too. Seats find it in the per-user profile, a path
+  # that does not change, so running seats get it without restarting OpenRig's tmux server.
+  ghForSeats = pkgs.symlinkJoin {
+    name = "gh-openrig-${pkgs.gh.version}";
+    paths = [pkgs.gh];
+    nativeBuildInputs = [pkgs.makeWrapper];
+    postBuild = ''
+      wrapProgram "$out/bin/gh" --run ${lib.escapeShellArg ''
+        if [ -z "''${GH_TOKEN:-}" ] && [ -n "''${OPENRIG_NODE_ID:-}" ] && [ -r ${config.age.secrets.openrig_gh_token.path} ]; then
+          GH_TOKEN=$(< ${config.age.secrets.openrig_gh_token.path})
+          export GH_TOKEN
+        fi''}
+    '';
+    meta.mainProgram = "gh";
+  };
+
+  # Inside a seat, git reaches GitHub over HTTPS, so it authenticates with the seat token
+  # through gh's credential helper instead of the personal SSH key; jj runs git, so it
+  # follows. Elsewhere it is plain git. OpenRig gives seats a curated environment that
+  # drops GIT_CONFIG_* set on the daemon, so the rewrite is added here, per call.
+  gitForSeats = pkgs.symlinkJoin {
+    name = "git-openrig-${pkgs.git.version}";
+    paths = [pkgs.git];
+    nativeBuildInputs = [pkgs.makeWrapper];
+    postBuild = ''
+      wrapProgram "$out/bin/git" --run ${lib.escapeShellArg ''
+        if [ -n "''${OPENRIG_NODE_ID:-}" ]; then
+          n=''${GIT_CONFIG_COUNT:-0}
+          export "GIT_CONFIG_KEY_$n=url.https://github.com/.insteadOf" "GIT_CONFIG_VALUE_$n=git@github.com:"
+          n=$((n + 1))
+          export "GIT_CONFIG_KEY_$n=url.https://github.com/.insteadOf" "GIT_CONFIG_VALUE_$n=ssh://git@github.com/"
+          export GIT_CONFIG_COUNT=$((n + 1))
+        fi''}
+    '';
+    meta.mainProgram = "git";
+  };
 in {
   options.features.openrig.runtime = lib.mkOption {
     type = lib.types.enum ["claude" "codex"];
@@ -41,6 +93,9 @@ in {
     };
 
     home-manager.users.${user} = {
+      programs.gh.package = lib.mkIf hasGhToken ghForSeats;
+      programs.git.package = lib.mkIf hasGhToken gitForSeats;
+
       # Codex and Pi share the Agent Skills directory. Claude Code has its own.
       home.file =
         {
@@ -105,6 +160,13 @@ in {
         mode = "0700";
       }
     ];
+
+    age.secrets.openrig_gh_token = lib.mkIf hasGhToken {
+      rekeyFile = ghTokenAge;
+      owner = user;
+      group = "users";
+      mode = "0400";
+    };
 
     features.backup.exclude = ["${state}/run" "${state}/daemon.log"];
   };
