@@ -20,7 +20,7 @@
 
   networking.hostId = "c1c4e9e4";
   system.stateVersion = "25.11";
-  features.openrig.runtime = "codex";
+  features.openrig.runtime = "claude";
   services.hindsight.enable = true;
   services.hindsight.controlPlane.enable = true;
 
