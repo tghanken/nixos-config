@@ -10,13 +10,19 @@
     ../../features/ai.nix
     ../../features/development.nix
     ../../features/gaming.nix
+    ../../features/openrig.nix
 
     # Services
     ../../services/github-runner.nix
+    ../../services/hindsight.nix
+    ./models.nix
   ];
 
   networking.hostId = "c1c4e9e4";
   system.stateVersion = "25.11";
+  features.openrig.runtime = "codex";
+  services.hindsight.enable = true;
+  services.hindsight.controlPlane.enable = true;
 
   storage.disks = [
     "/dev/disk/by-id/nvme-WD_BLACK_SN7100_1TB_25360M801190"

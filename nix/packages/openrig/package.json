@@ -1,0 +1,7 @@
+{
+  "name": "nix-openrig",
+  "private": true,
+  "dependencies": {
+    "@openrig/cli": "0.7.27"
+  }
+}
