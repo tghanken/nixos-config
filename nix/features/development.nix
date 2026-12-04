@@ -1,6 +1,5 @@
 {
   inputs,
-  lib,
   pkgs,
   ...
 }: let
@@ -27,6 +26,8 @@ in {
 
   # User development environment for tghanken
   home-manager.users.tghanken = {
+    imports = [./pi.nix]; # pi itself is installed below
+
     programs.zed-editor = {
       enable = true;
       package = unstable.zed-editor;
@@ -50,12 +51,8 @@ in {
         project_panel.default_width = 300.0;
         project_panel.dock = "left";
         proxy = "";
-        language_models.lmstudio.api_url = "http://localhost:1234/v1";
         cli_default_open_behavior = "new_window";
         agent.profiles = {};
-        agent.default_model.provider = lib.mkDefault "lmstudio";
-        agent.default_model.model = lib.mkDefault "qwen3.8-flash-next";
-        agent.default_model.enable_thinking = true;
         agent.favorite_models = [];
         agent.model_parameters = [];
         agent_servers = {
