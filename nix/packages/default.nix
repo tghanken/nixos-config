@@ -17,6 +17,7 @@
       node-bootstrap-iso = import ./node-bootstrap-iso.nix {
         inherit inputs self;
       };
+      openrig = pkgs.callPackage ./openrig {};
       formatter = config.treefmt.build.wrapper;
     };
   };

@@ -1,5 +1,6 @@
 {
   inputs,
+  lib,
   pkgs,
   ...
 }: let
@@ -52,8 +53,8 @@ in {
         language_models.lmstudio.api_url = "http://localhost:1234/v1";
         cli_default_open_behavior = "new_window";
         agent.profiles = {};
-        agent.default_model.provider = "lmstudio";
-        agent.default_model.model = "qwen3.8-flash-next";
+        agent.default_model.provider = lib.mkDefault "lmstudio";
+        agent.default_model.model = lib.mkDefault "qwen3.8-flash-next";
         agent.default_model.enable_thinking = true;
         agent.favorite_models = [];
         agent.model_parameters = [];
