@@ -592,6 +592,22 @@
         "type": "github"
       }
     },
+    "nixpkgs-master": {
+      "locked": {
+        "lastModified": 1796375107,
+        "narHash": "sha256-/tp3dOZZxGEF7tgNz5a4xQffWGTC7h08P2ueOb7b1t4=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "4e8fb7ec6c3a95ccc65b25cf193af99e23d96366",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "4e8fb7ec6c3a95ccc65b25cf193af99e23d96366",
+        "type": "github"
+      }
+    },
     "nixpkgs-regression": {
       "locked": {
         "lastModified": 1643052045,
@@ -696,6 +712,7 @@
         "nixos-facter-modules": "nixos-facter-modules",
         "nixos-hardware": "nixos-hardware",
         "nixpkgs": "nixpkgs_3",
+        "nixpkgs-master": "nixpkgs-master",
         "nixpkgs-unstable": "nixpkgs-unstable",
         "systems": "systems",
         "treefmt-nix": "treefmt-nix_5"

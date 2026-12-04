@@ -8,8 +8,9 @@
   modelFile = lib.types.submodule {
     options = {
       file = lib.mkOption {
-        type = lib.types.strMatching "[A-Za-z0-9._+-]+[.]gguf";
-        description = "GGUF filename in the Hugging Face repository.";
+        # Path segments start with an alphanumeric, so "." and ".." cannot appear.
+        type = lib.types.strMatching "([A-Za-z0-9][A-Za-z0-9._+-]*/)*[A-Za-z0-9][A-Za-z0-9._+-]*[.]gguf";
+        description = "GGUF path in the Hugging Face repository.";
       };
       sha256 = lib.mkOption {
         type = lib.types.strMatching "[a-f0-9]{64}";
@@ -47,8 +48,11 @@ in {
             description = "Hugging Face commit ID.";
           };
           weights = lib.mkOption {
-            type = modelFile;
-            description = "GGUF model weights.";
+            type = lib.types.either modelFile (lib.types.nonEmptyListOf modelFile);
+            description = ''
+              GGUF model weights: one file, or every shard of a split model in order.
+              llama.cpp is given the first shard and finds the others beside it.
+            '';
           };
           projector = lib.mkOption {
             type = lib.types.nullOr modelFile;
@@ -63,78 +67,104 @@ in {
         };
       });
     };
+
+    codingModel = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      example = "qwen4-35b-a3b";
+      description = "Model ID from `models` to use as Zed's default agent model.";
+    };
   };
 
-  config = lib.mkIf (cfg.models != {}) {
-    services.llama-cpp = {
-      enable = true;
-      modelsPreset = lib.mapAttrs (_: model:
-        model.preset
-        // {model = modelPath model model.weights;}
-        // lib.optionalAttrs (model.projector != null) {mmproj = modelPath model model.projector;})
-      cfg.models;
-    };
-
-    systemd.services.llama-cpp = {
-      requires = ["llama-cpp-models.service"];
-      after = ["llama-cpp-models.service"];
-      environment.XDG_CACHE_HOME = "/var/cache/llama-cpp";
-      serviceConfig.SupplementaryGroups = ["render"];
-    };
-
-    systemd.services.llama-cpp-models = {
-      description = "Download and verify declared llama.cpp models";
-      wants = ["network-online.target"];
-      after = ["network-online.target"];
-      unitConfig.RequiresMountsFor = [cfg.directory];
-      path = [pkgs.coreutils pkgs.curl];
-      serviceConfig = {
-        Type = "oneshot";
-        RemainAfterExit = true;
-        TimeoutStartSec = "30min";
-        User = config.services.impermanence.user;
-        UMask = "0022";
-      };
-      script = ''
-        set -euo pipefail
-
-        matches_checksum() {
-          local filename=$1 checksum=$2
-          [[ -f "$filename" ]] && printf '%s  %s\n' "$checksum" "$filename" | sha256sum --check --status
+  config = lib.mkMerge [
+    {
+      assertions = [
+        {
+          assertion = cfg.codingModel == null || cfg.models ? ${cfg.codingModel};
+          message = "services.localModels.codingModel is \"${toString cfg.codingModel}\", which is not in services.localModels.models.";
         }
+      ];
+    }
+    (lib.mkIf (cfg.models != {}) {
+      home-manager.users.${config.services.impermanence.user}.programs.zed-editor.userSettings = lib.mkIf (cfg.codingModel != null) {
+        language_models."llama.cpp".api_url = "http://${config.services.llama-cpp.host}:${toString config.services.llama-cpp.port}";
+        agent.default_model = {
+          provider = "llama.cpp";
+          model = cfg.codingModel;
+          enable_thinking = true;
+        };
+      };
 
-        fetch_model() (
-          local url=$1 checksum=$2 existing=$3 destination=$4
-          if matches_checksum "$destination" "$checksum"; then
-            return
-          fi
+      services.llama-cpp = {
+        enable = true;
+        modelsPreset = lib.mapAttrs (_: model:
+          model.preset
+          // {model = modelPath model (lib.head (lib.toList model.weights));}
+          // lib.optionalAttrs (model.projector != null) {mmproj = modelPath model model.projector;})
+        cfg.models;
+      };
 
-          local directory scratch
-          directory=$(dirname -- "$destination")
-          mkdir -p -- "$directory"
-          scratch=$(mktemp -d "$directory/.download.XXXXXXXX")
-          trap 'rm -rf -- "$scratch"' EXIT
+      systemd.services.llama-cpp = {
+        requires = ["llama-cpp-models.service"];
+        after = ["llama-cpp-models.service"];
+        environment.XDG_CACHE_HOME = "/var/cache/llama-cpp";
+        serviceConfig.SupplementaryGroups = ["render"];
+      };
 
-          if matches_checksum "$existing" "$checksum"; then
-            ln -T -- "$existing" "$scratch/model.gguf" || cp --reflink=auto -- "$existing" "$scratch/model.gguf"
-          else
-            echo "Downloading $url"
-            curl --fail --silent --show-error --location --retry 5 --retry-all-errors --connect-timeout 15 \
-              --output "$scratch/model.gguf" "$url"
-          fi
+      systemd.services.llama-cpp-models = {
+        description = "Download and verify declared llama.cpp models";
+        wants = ["network-online.target"];
+        after = ["network-online.target"];
+        unitConfig.RequiresMountsFor = [cfg.directory];
+        path = [pkgs.coreutils pkgs.curl];
+        serviceConfig = {
+          Type = "oneshot";
+          RemainAfterExit = true;
+          TimeoutStartSec = "30min";
+          User = config.services.impermanence.user;
+          UMask = "0022";
+        };
+        script = ''
+          set -euo pipefail
 
-          if ! matches_checksum "$scratch/model.gguf" "$checksum"; then
-            echo "Checksum mismatch for $url" >&2
-            return 1
-          fi
-          mv -fT -- "$scratch/model.gguf" "$destination"
-        )
+          matches_checksum() {
+            local filename=$1 checksum=$2
+            [[ -f "$filename" ]] && printf '%s  %s\n' "$checksum" "$filename" | sha256sum --check --status
+          }
 
-        ${lib.concatMapStringsSep "\n" (model:
-          lib.concatMapStringsSep "\n" (artifact: "fetch_model ${fetch model artifact}")
-          ([model.weights] ++ lib.optional (model.projector != null) model.projector))
-        (lib.attrValues cfg.models)}
-      '';
-    };
-  };
+          fetch_model() (
+            local url=$1 checksum=$2 existing=$3 destination=$4
+            if matches_checksum "$destination" "$checksum"; then
+              return
+            fi
+
+            local directory scratch
+            directory=$(dirname -- "$destination")
+            mkdir -p -- "$directory"
+            scratch=$(mktemp -d "$directory/.download.XXXXXXXX")
+            trap 'rm -rf -- "$scratch"' EXIT
+
+            if matches_checksum "$existing" "$checksum"; then
+              ln -T -- "$existing" "$scratch/model.gguf" || cp --reflink=auto -- "$existing" "$scratch/model.gguf"
+            else
+              echo "Downloading $url"
+              curl --fail --silent --show-error --location --retry 5 --retry-all-errors --connect-timeout 15 \
+                --output "$scratch/model.gguf" "$url"
+            fi
+
+            if ! matches_checksum "$scratch/model.gguf" "$checksum"; then
+              echo "Checksum mismatch for $url" >&2
+              return 1
+            fi
+            mv -fT -- "$scratch/model.gguf" "$destination"
+          )
+
+          ${lib.concatMapStringsSep "\n" (model:
+            lib.concatMapStringsSep "\n" (artifact: "fetch_model ${fetch model artifact}")
+            (lib.toList model.weights ++ lib.optional (model.projector != null) model.projector))
+          (lib.attrValues cfg.models)}
+        '';
+      };
+    })
+  ];
 }

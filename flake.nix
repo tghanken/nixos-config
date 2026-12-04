@@ -6,6 +6,9 @@
     # Nixpkgs
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
     nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixos-unstable";
+    # TEMPORARY: llama-cpp 1.1.1 (Qwen4) for testing on hercules before nixos-unstable has it.
+    # Remove with its use in nix/hosts/hercules/models.nix once nixos-unstable reaches 1.1.1.
+    nixpkgs-master.url = "github:NixOS/nixpkgs/4e8fb7ec6c3a95ccc65b25cf193af99e23d96366";
     systems.url = "github:nix-systems/default";
 
     # Determinate Nix

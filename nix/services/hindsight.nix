@@ -9,8 +9,8 @@
   backup = config.features.backup;
   inherit (config.services.impermanence) hostPersistPath;
   stateDir = "${hostPersistPath}/var/lib/hindsight";
-  useModel = cfg.llm != null || cfg.lmStudioModel != null;
-  useHostNetwork = useModel || cfg.reranker.enable;
+  # A local model endpoint lives on the host's loopback, so the container shares its network.
+  useHostNetwork = cfg.llm != null;
   controlPlane = inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.hindsight-control-plane;
   docker = lib.getExe config.virtualisation.docker.package;
   exportMemory = pkgs.writeShellScript "hindsight-restic-export" ''
@@ -46,24 +46,6 @@ in {
           };
         };
       });
-    };
-
-    lmStudioModel = lib.mkOption {
-      type = lib.types.nullOr lib.types.str;
-      default = null;
-      description = "Optional model ID served by LM Studio on localhost:1234 for extraction and reflection.";
-    };
-
-    reranker = {
-      enable = lib.mkEnableOption "a Cohere-compatible reranker with Hindsight's local model as fallback";
-      url = lib.mkOption {
-        type = lib.types.str;
-        description = "Full URL of the local rerank endpoint.";
-      };
-      model = lib.mkOption {
-        type = lib.types.str;
-        description = "Reranker model ID exposed by the endpoint.";
-      };
     };
   };
 
@@ -102,8 +84,6 @@ in {
             HINDSIGHT_API_LLM_PROVIDER =
               if cfg.llm != null
               then "openai"
-              else if cfg.lmStudioModel != null
-              then "lmstudio"
               else "none";
           }
           // lib.optionalAttrs (cfg.llm != null) {
@@ -112,20 +92,6 @@ in {
             HINDSIGHT_API_LLM_API_KEY = "local";
             HINDSIGHT_API_RETAIN_MAX_COMPLETION_TOKENS = "8192";
             HINDSIGHT_API_REFLECT_MAX_COMPLETION_TOKENS = "4096";
-          }
-          // lib.optionalAttrs (cfg.llm == null && cfg.lmStudioModel != null) {
-            HINDSIGHT_API_LLM_BASE_URL = "http://127.0.0.1:1234/v1";
-            HINDSIGHT_API_LLM_MODEL = cfg.lmStudioModel;
-          }
-          // lib.optionalAttrs cfg.reranker.enable {
-            HINDSIGHT_API_RERANKER_PROVIDER = "cohere";
-            HINDSIGHT_API_RERANKER_COHERE_BASE_URL = cfg.reranker.url;
-            HINDSIGHT_API_RERANKER_COHERE_MODEL = cfg.reranker.model;
-            HINDSIGHT_API_RERANKER_COHERE_API_KEY = "local";
-            HINDSIGHT_API_RERANKER_COHERE_MAX_CONCURRENT = "1";
-            HINDSIGHT_API_RERANKER_MAX_TOKENS_PER_CANDIDATE = "1024";
-            HINDSIGHT_API_RERANKER_MAX_RETRIES = "0";
-            HINDSIGHT_API_RERANKER_1_PROVIDER = "local";
           };
         extraOptions = ["--shm-size=1g" "--stop-timeout=75"] ++ lib.optional useHostNetwork "--network=host";
       };
