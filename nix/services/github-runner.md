@@ -18,7 +18,8 @@ Example on hercules (`num = 4` each):
 | `github-runners-actionable-work` | `github_runner_actionable_work.age` | whole org (`repo = null`)   |
 
 Shared with the host (by design): read-only `/nix/store`, read-only nix-daemon
-socket, and (optionally) the Docker socket. Containers **do not** run their own
+socket, and the Docker socket only when `dockerSocket = true` (off by default; no
+runner uses it today, since all CI only runs Nix). Containers **do not** run their own
 `nix-daemon` when store sharing is enabled — a second daemon on the shared
 socket would replace the host socket and break Nix for the whole machine.
 Isolation is for **tokens / runner state**, not for build sandboxing.

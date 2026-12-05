@@ -332,11 +332,11 @@ in {
 
     dockerSocket = mkOption {
       type = types.bool;
-      default = true;
+      default = false;
       description = ''
-        Bind-mount the host Docker socket into runner containers so workflows
-        can use `container:` jobs. Weakens isolation: jobs can control the
-        host Docker daemon.
+        Bind-mount the host Docker socket into every runner container so
+        workflows can use `container:` jobs. Off by default: any job could then
+        control the host Docker daemon, which is effectively root on the host.
       '';
     };
 
@@ -358,13 +358,15 @@ in {
 
     extraPackages = mkOption {
       type = types.listOf types.package;
-      default = with pkgs; [
-        git
-        which
-        coreutils
-        docker
-        cachix
-      ];
+      default = with pkgs;
+        [
+          git
+          which
+          coreutils
+          cachix
+        ]
+        # Without the socket the Docker CLI has nothing to talk to.
+        ++ optionals cfg.dockerSocket [docker];
       description = "Packages available to GitHub Actions jobs on the runner.";
     };
 
