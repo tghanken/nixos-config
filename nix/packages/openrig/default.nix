@@ -25,7 +25,7 @@ in
       root = ./.;
       fileset = lib.fileset.unions [./package.json ./package-lock.json ./hindsight-mcp.mjs];
     };
-    npmDepsHash = "sha256-y+2G9ZR8jPkawnmAtLZ6F0+wzcChhcU3OmQaUILEjgE=";
+    npmDepsHash = "sha256-29JAmjFGNAyh4y3PsFRNGmSl8+RUOx4+uG3LVKEZgP0=";
     nodejs = nodejs_22;
     dontNpmBuild = true;
     npmRebuildFlags = ["--ignore-scripts"];
