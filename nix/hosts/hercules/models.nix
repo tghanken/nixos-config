@@ -43,22 +43,28 @@ in {
         sha256 = "db3ccef727493272bd338ca87a3e186caaf5fe442118de1c561f7e07ac15a70e";
       };
       preset = {
-        # Native 1M context. Only 10 of 40 layers are full attention (2 KV heads x 256), so the
-        # q8_0 KV cache is ~10.6 GiB at 1M tokens (~20 GiB at f16).
-        ctx-size = 1048576;
+        # Capped at 512K of the native 1M. On 2026-12-04, after a 734K-token prompt, every request
+        # (fresh prompts included) produced one repeated character until the model was reloaded.
+        # Only 10 of 40 layers are full attention (2 KV heads x 256), so the q8_0 KV cache is
+        # ~5.3 GiB at 512K tokens (~10 GiB at f16).
+        ctx-size = 524288;
         flash-attn = "on"; # required for the quantized V cache
         cache-type-k = "q8_0";
         cache-type-v = "q8_0";
 
-        # Two conversations at once (e.g. pi and Zed) share the one 1M-token KV pool; either may
+        # Two conversations at once (e.g. pi and Zed) share the one 512K-token KV pool; either may
         # use all of it. Idle slots are saved to the host RAM prompt cache and cleared when another
         # task needs the room, then restored on their next turn.
         # The router's own CLI flags override presets, so every model sets parallel itself.
         parallel = 2;
         kv-unified = true;
         # A saved conversation is ~10 KiB/token plus up to ~2 GiB of context checkpoints, so a
-        # full 1M-token one (~12.6 GiB) fits in 16 GiB; the 8 GiB default skips anything past ~600K.
+        # full 512K-token one is ~7.3 GiB; 16 GiB holds two (the 8 GiB default holds one).
         cache-ram = 16384;
+
+        # Cap each response, reasoning included, at 32K tokens: the default is unlimited, and on
+        # 2026-12-04 a garbage response ran for 10.5 hours, filling the shared KV cache.
+        n-predict = 32768;
 
         # Read the engram rows from disk on demand instead of keeping ~11 GB resident.
         load-mode = "mmap";
