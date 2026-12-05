@@ -15,7 +15,7 @@ Example on hercules (`num = 4` each):
 | Container                        | PAT secret                          | Repos                       |
 | -------------------------------- | ----------------------------------- | --------------------------- |
 | `github-runners-tghanken`        | `github_runner_tghanken.age`        | `nixos-config`, `seneschal` |
-| `github-runners-actionable-work` | `github_runner_actionable_work.age` | `actionable`                |
+| `github-runners-actionable-work` | `github_runner_actionable_work.age` | whole org (`repo = null`)   |
 
 Shared with the host (by design): read-only `/nix/store`, read-only nix-daemon
 socket, and (optionally) the Docker socket. Containers **do not** run their own
@@ -82,8 +82,9 @@ If you later register at `https://github.com/<org>` instead of per-repo URLs:
 - Repository access = **All repositories** (or the set you care about)
 - Organization permissions: **Self-hosted runners** → Read and write
 
-This module currently uses **per-repo** registration URLs, so repo Administration
-on the listed repos is enough.
+Set `repo = null` on a runner entry to register at the org URL. Per-repo entries
+need only repo Administration on the listed repos. Org runners also need the
+org runner group (Default) to allow the repositories, including public ones.
 
 ### Token file format
 

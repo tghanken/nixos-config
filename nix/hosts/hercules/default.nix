@@ -69,8 +69,8 @@
         num = 4;
       }
       {
+        # Org-level: serves every actionable-work repository.
         owner = "actionable-work";
-        repo = "actionable";
         num = 4;
       }
     ];

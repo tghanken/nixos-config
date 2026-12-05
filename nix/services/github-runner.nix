@@ -36,9 +36,17 @@ top @ {
     else toString n;
   secretNameForOwner = owner: "github_runner_${sanitizeSecret owner}";
   containerNameForOwner = owner: "github-runners-${sanitizeContainer owner}";
-  runnerServiceName = runner: index: "${sanitizeSecret runner.owner}-${sanitizeSecret runner.repo}-${paddedNum index}";
-  runnerGithubName = runner: index: "${runner.owner}-${runner.repo}-${hostName}-${paddedNum index}";
-  runnerUrl = runner: "https://github.com/${runner.owner}/${runner.repo}";
+  # repo = null registers the runner for the whole organization.
+  runnerScope = runner:
+    if runner.repo == null
+    then "org"
+    else runner.repo;
+  runnerServiceName = runner: index: "${sanitizeSecret runner.owner}-${sanitizeSecret (runnerScope runner)}-${paddedNum index}";
+  runnerGithubName = runner: index: "${runner.owner}-${runnerScope runner}-${hostName}-${paddedNum index}";
+  runnerUrl = runner:
+    if runner.repo == null
+    then "https://github.com/${runner.owner}"
+    else "https://github.com/${runner.owner}/${runner.repo}";
   # Expand each declaration into `num` concrete runner instances.
   expandRunners = runners:
     concatMap (
@@ -145,8 +153,13 @@ top @ {
         example = "tghanken";
       };
       repo = mkOption {
-        type = types.str;
-        description = "Repository name.";
+        type = types.nullOr types.str;
+        default = null;
+        description = ''
+          Repository name. Null registers organization-level runners that serve
+          every repository the org's runner group allows (organizations only;
+          personal accounts cannot have account-level runners).
+        '';
         example = "nixos-config";
       };
       extraLabels = mkOption {
@@ -312,7 +325,7 @@ in {
         }
         {
           owner = "actionable-work";
-          repo = "actionable";
+          repo = null; # whole organization
         }
       ];
     };
