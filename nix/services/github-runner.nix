@@ -401,8 +401,10 @@ in {
           type = types.bool;
           default = true;
           description = ''
-            Upload runner builds to niks3 via the niks3-hook auto-upload daemon
-            (post-build-hook on the host nix-daemon). Requires
+            Upload builds to niks3 via the niks3-hook auto-upload daemon
+            (post-build-hook on the host nix-daemon). This uploads EVERY build on the
+            host, not just runner jobs, unfiltered, so only enable it when everything
+            built there may be public: the niks3 cache is readable without auth. Requires
             encrypted/niks3_upload_token.age and shareNixStore (see github-runner.md).
           '';
         };
