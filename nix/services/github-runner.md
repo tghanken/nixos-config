@@ -202,6 +202,11 @@ background; every build triggers `niks3-hook send` via Nix's
 `post-build-hook`. This requires `shareNixStore` (the default) so runner jobs
 use the host daemon.
 
+**Every build on the host is uploaded**, not only runner jobs: OpenRig seats,
+interactive builds and private work too, with no filtering. The niks3 cache is
+readable without auth, so only enable the uploader on a host where everything
+built may be public. Hercules has it off for that reason.
+
 Workflows do not need upload steps or `NIKS3_*` environment variables on
 self-hosted runners — builds are uploaded automatically after they finish.
 

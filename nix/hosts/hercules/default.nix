@@ -75,6 +75,11 @@
       }
     ];
     extraLabels = ["nixos"];
-    niks3.uploader.server = "https://niks3-server.actionable-internal.work";
+    niks3.uploader = {
+      # Off: the post-build hook uploads every build on this host, CI, OpenRig seats and
+      # private work alike, unfiltered, and the niks3 cache is readable without auth.
+      enable = false;
+      server = "https://niks3-server.actionable-internal.work";
+    };
   };
 }
