@@ -16,8 +16,12 @@ _: {
   # Each feature module persists its own tools' state next to where it installs them.
   environment.persistence."/persist/user".users.tghanken = {
     directories = [
-      # Browser profiles
+      # Browser and mail profiles. Thunderbird must stay at .thunderbird, not ~/.config:
+      # it only picks that path when the folder already exists (impermanence creates it at
+      # boot, before Thunderbird starts); on a fresh start with no such folder it creates a
+      # new profile in ~/.config/thunderbird instead, which is not persisted.
       ".mozilla"
+      ".thunderbird"
       ".config/google-chrome"
       ".config/chromium"
 
@@ -46,6 +50,9 @@ _: {
   # marks the extension corrupted.
   features.backup.exclude = let
     apps = [".config/google-chrome" ".config/chromium" ".config/Slack" ".config/teams-for-linux"];
+    # Thunderbird's IMAP offline-sync copies live on the server; Local Folders (Mail/) do not,
+    # so only ImapMail is excluded.
+    thunderbirdImapMail = ["/persist/user/home/tghanken/.thunderbird/*/ImapMail"];
     caches = [
       "Cache"
       "Code Cache"
@@ -69,5 +76,6 @@ _: {
       "logs"
     ];
   in
-    builtins.concatMap (app: map (c: "/persist/user/home/tghanken/${app}/**/${c}") caches) apps;
+    thunderbirdImapMail
+    ++ builtins.concatMap (app: map (c: "/persist/user/home/tghanken/${app}/**/${c}") caches) apps;
 }

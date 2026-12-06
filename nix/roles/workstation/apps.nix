@@ -8,6 +8,7 @@
     zoom-us
     slack
     spotify
+    thunderbird
   ];
 
   # User applications for tghanken
@@ -43,6 +44,7 @@
         "x-scheme-handler/about" = "google-chrome.desktop";
         "x-scheme-handler/unknown" = "google-chrome.desktop";
         "x-scheme-handler/slack" = "slack.desktop";
+        "x-scheme-handler/mailto" = "thunderbird.desktop";
         # Desktop file written by Claude Code itself for its login callback
         "x-scheme-handler/claude-cli" = "claude-code-url-handler.desktop";
       };
