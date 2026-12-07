@@ -9,6 +9,9 @@
     slack
     spotify
     thunderbird
+    # Matrix client (classic Element; works with the self-hosted tuwunel
+    # homeserver, see docs/runbooks/matrix.md)
+    element-desktop
   ];
 
   # User applications for tghanken

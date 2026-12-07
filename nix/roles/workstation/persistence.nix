@@ -25,8 +25,11 @@ _: {
       ".config/google-chrome"
       ".config/chromium"
 
-      # Communication & media app sessions
+      # Communication & media app sessions. Element stores the login session
+      # and the encryption keys in .config/Element: losing it means logging in
+      # again and losing access to encrypted message history.
       ".config/Slack"
+      ".config/Element"
       ".config/teams-for-linux"
       ".zoom"
       ".config/spotify"
@@ -49,7 +52,7 @@ _: {
   # (Extensions/) must be backed up: Chrome does not re-download missing extension files, it
   # marks the extension corrupted.
   features.backup.exclude = let
-    apps = [".config/google-chrome" ".config/chromium" ".config/Slack" ".config/teams-for-linux"];
+    apps = [".config/google-chrome" ".config/chromium" ".config/Slack" ".config/Element" ".config/teams-for-linux"];
     # Thunderbird's IMAP offline-sync copies live on the server; Local Folders (Mail/) do not,
     # so only ImapMail is excluded.
     thunderbirdImapMail = ["/persist/user/home/tghanken/.thunderbird/*/ImapMail"];

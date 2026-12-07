@@ -8,6 +8,7 @@
   clan_nixos_anywhere_key = "never";
   github_runner_actionable_work = "2027-12-04";
   github_runner_tghanken = "2027-12-03";
+  matrix_registration_token = "never";
   niks3_upload_token = "never";
   nix_gh_read_pat = "2027-12-03";
   nix_store_signing_key = "never";

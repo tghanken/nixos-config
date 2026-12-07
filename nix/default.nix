@@ -17,6 +17,7 @@
     services = {
       github-runner = ./services/github-runner.nix;
       hindsight = ./services/hindsight.nix;
+      matrix = ./services/matrix.nix;
       restic-rest-server = ./services/restic-rest-server.nix;
     };
     features = {
