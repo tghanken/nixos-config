@@ -74,11 +74,9 @@
     ];
     substituters = [
       "https://nix-community.cachix.org"
-      "https://niks3.actionable-internal.work"
     ];
     trusted-public-keys = [
       "nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs="
-      "actionable-niks3:A3EpGS6+W9zj0r6tY3KPoODoBRELq70j+dkbhhgi7aQ="
     ];
   };
 

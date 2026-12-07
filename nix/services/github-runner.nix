@@ -58,10 +58,6 @@ top @ {
   owners = unique (map (r: r.owner) cfg.runners);
   runnersByOwner = groupBy (r: r.owner) cfg.runners;
 
-  niks3Substituter = "https://niks3.actionable-internal.work";
-  niks3PublicKey = "actionable-niks3:A3EpGS6+W9zj0r6tY3KPoODoBRELq70j+dkbhhgi7aQ=";
-  niks3UploadSecret = "niks3_upload_token";
-
   hostDockerGid = config.users.groups.docker.gid or null;
   hostName = config.networking.hostName;
 
@@ -230,21 +226,15 @@ top @ {
         NIX_CONFIG = "experimental-features = nix-command flakes";
       };
 
-      nix.settings = mkMerge [
-        {
-          experimental-features = [
-            "nix-command"
-            "flakes"
-          ];
-          trusted-users = [runnerUser];
-          keep-outputs = true;
-          keep-derivations = true;
-        }
-        (mkIf cfg.niks3.enable {
-          substituters = [cfg.niks3.substituter];
-          trusted-public-keys = [cfg.niks3.publicKey];
-        })
-      ];
+      nix.settings = {
+        experimental-features = [
+          "nix-command"
+          "flakes"
+        ];
+        trusted-users = [runnerUser];
+        keep-outputs = true;
+        keep-derivations = true;
+      };
 
       users.groups.docker = mkIf cfg.dockerSocket (
         mkIf (hostDockerGid != null) {
@@ -299,8 +289,6 @@ top @ {
     };
   };
 in {
-  imports = [inputs.niks3.nixosModules.niks3-auto-upload];
-
   options.services.github-runner-containers = {
     enable = mkOption {
       type = types.bool;
@@ -379,42 +367,6 @@ in {
         clamps the value so CI workflows do not need `--eval-workers`.
       '';
     };
-
-    niks3 = {
-      enable = mkOption {
-        type = types.bool;
-        default = true;
-        description = "Add the actionable niks3 binary cache as a pull-only substituter.";
-      };
-      substituter = mkOption {
-        type = types.str;
-        default = niks3Substituter;
-        description = "niks3 substituter URL.";
-      };
-      publicKey = mkOption {
-        type = types.str;
-        default = niks3PublicKey;
-        description = "niks3 trusted public key.";
-      };
-      uploader = {
-        enable = mkOption {
-          type = types.bool;
-          default = true;
-          description = ''
-            Upload builds to niks3 via the niks3-hook auto-upload daemon
-            (post-build-hook on the host nix-daemon). This uploads EVERY build on the
-            host, not just runner jobs, unfiltered, so only enable it when everything
-            built there may be public: the niks3 cache is readable without auth. Requires
-            encrypted/niks3_upload_token.age and shareNixStore (see github-runner.md).
-          '';
-        };
-        server = mkOption {
-          type = types.str;
-          default = niks3Substituter;
-          description = "niks3 server URL for the auto-upload daemon.";
-        };
-      };
-    };
   };
 
   config = mkIf cfg.enable (mkMerge [
@@ -430,46 +382,21 @@ in {
           assertion = !cfg.dockerSocket || config.virtualisation.docker.enable;
           message = "services.github-runner-containers.dockerSocket requires virtualisation.docker.enable";
         }
-        {
-          assertion = !cfg.niks3.uploader.enable || cfg.shareNixStore;
-          message = "services.github-runner-containers.niks3.uploader requires shareNixStore (host nix-daemon post-build-hook)";
-        }
       ];
 
       # Host daemon performs substitutions when shareNixStore is on.
       # trusted-users implies allowed; do not set allowed-users (would risk
       # narrowing access if merged incorrectly).
-      nix.settings = mkMerge [
-        {
-          trusted-users = [runnerUser];
-        }
-        (mkIf cfg.niks3.enable {
-          substituters = [cfg.niks3.substituter];
-          trusted-public-keys = [cfg.niks3.publicKey];
-        })
-      ];
+      nix.settings.trusted-users = [runnerUser];
 
-      services.niks3-auto-upload = mkIf cfg.niks3.uploader.enable {
-        enable = true;
-        serverUrl = cfg.niks3.uploader.server;
-        authTokenFile = config.age.secrets.${niks3UploadSecret}.path;
-      };
-
-      age.secrets =
-        listToAttrs (
-          map (owner:
-            nameValuePair (secretNameForOwner owner) {
-              rekeyFile = "${encryptedPath}/${secretNameForOwner owner}.age";
-              mode = "0440";
-            })
-          owners
-        )
-        // optionalAttrs cfg.niks3.uploader.enable {
-          ${niks3UploadSecret} = {
-            rekeyFile = "${encryptedPath}/${niks3UploadSecret}.age";
+      age.secrets = listToAttrs (
+        map (owner:
+          nameValuePair (secretNameForOwner owner) {
+            rekeyFile = "${encryptedPath}/${secretNameForOwner owner}.age";
             mode = "0440";
-          };
-        };
+          })
+        owners
+      );
 
       containers = listToAttrs (
         mapAttrsToList (owner: runners:
