@@ -4,7 +4,7 @@
   # Add all your dependencies here
   inputs = {
     # Nixpkgs
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
     nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixos-unstable";
     # TEMPORARY: llama-cpp 1.1.1 (Qwen4) for testing on hercules before nixos-unstable has it.
     # Remove with its use in nix/hosts/hercules/models.nix once nixos-unstable reaches 1.1.1.
@@ -34,11 +34,7 @@
     # NixOs Inputs
     agenix = {
       url = "github:ryantm/agenix";
-      # TODO: Enable once darwin is setup
-      inputs.darwin.follows = "";
-      inputs.home-manager.follows = "home-manager";
       inputs.nixpkgs.follows = "nixpkgs";
-      inputs.systems.follows = "systems";
     };
     agenix-rekey = {
       url = "github:oddlama/agenix-rekey";
@@ -50,7 +46,7 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     home-manager = {
-      url = "github:nix-community/home-manager/release-26.05";
+      url = "github:nix-community/home-manager/release-26.11";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     nixos-anywhere = {

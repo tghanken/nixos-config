@@ -87,7 +87,7 @@ in {
     }
     (lib.mkIf (cfg.models != {}) {
       home-manager.users.${config.services.impermanence.user}.programs.zed-editor.userSettings = lib.mkIf (cfg.codingModel != null) {
-        language_models."llama.cpp".api_url = "http://${config.services.llama-cpp.host}:${toString config.services.llama-cpp.port}";
+        language_models."llama.cpp".api_url = "http://${config.services.llama-cpp.settings.host}:${toString config.services.llama-cpp.settings.port}";
         agent.default_model = {
           provider = "llama.cpp";
           model = cfg.codingModel;
@@ -97,11 +97,12 @@ in {
 
       services.llama-cpp = {
         enable = true;
-        modelsPreset = lib.mapAttrs (_: model:
+        # The module no longer renders presets from an attribute set; it takes an INI file.
+        settings.models-preset = pkgs.writeText "llama-models.ini" (lib.generators.toINI {} (lib.mapAttrs (_: model:
           model.preset
           // {model = modelPath model (lib.head (lib.toList model.weights));}
           // lib.optionalAttrs (model.projector != null) {mmproj = modelPath model model.projector;})
-        cfg.models;
+        cfg.models));
       };
 
       systemd.services.llama-cpp = {

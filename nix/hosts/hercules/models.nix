@@ -8,7 +8,7 @@
   codingModel = "qwen4-35b-a3b";
   memoryModel = "gemma-4-e2b-it";
   llama = config.services.llama-cpp;
-  endpoint = "http://${llama.host}:${toString llama.port}";
+  endpoint = "http://${llama.settings.host}:${toString llama.settings.port}";
   unstable = inputs.nixpkgs-unstable.legacyPackages.${pkgs.stdenv.hostPlatform.system};
 in {
   imports = [../../services/local-models.nix];
@@ -115,14 +115,12 @@ in {
       if lib.versionAtLeast unstable.llama-cpp-vulkan.version "1.1.1"
       then unstable.llama-cpp-vulkan
       else inputs.nixpkgs-master.legacyPackages.${pkgs.stdenv.hostPlatform.system}.llama-cpp-vulkan;
-    host = "127.0.0.1";
-    port = 8080;
-    extraFlags = [
-      "--models-max"
-      "2" # the coding model and Hindsight's memory model
-      "--sleep-idle-seconds"
-      "1800"
-    ];
+    settings = {
+      host = "127.0.0.1";
+      port = 8080;
+      models-max = 2; # the coding model and Hindsight's memory model
+      sleep-idle-seconds = 1800;
+    };
   };
 
   services.hindsight.llm = {
