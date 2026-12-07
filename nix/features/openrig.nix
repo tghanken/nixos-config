@@ -28,10 +28,11 @@
   # actionable-work/openrig-pipelines pipeline/hindsight/codex-hindsight-wrapper; keep in step.
   codexHindsightWrapper = pkgs.writeShellScriptBin "codex-hindsight-wrapper" (builtins.readFile ./codex-hindsight-wrapper.sh);
 
-  # Seats inherit this PATH. OpenRig's refocus hook runs `python3` by name, and OpenRig
-  # finds a bare launch_wrapper command on it.
+  # The daemon's PATH. OpenRig finds a bare launch_wrapper command on it. Seats don't
+  # inherit it: OpenRig gives them their own PATH (a seat-bin folder, then the user
+  # profile and /run/current-system/sw/bin), so tools seats run go in systemPackages.
   daemonPath =
-    lib.makeBinPath ([openrig pkgs.nodejs_22 pkgs.python3 pkgs.tmux agents.herdr runtimePackage]
+    lib.makeBinPath ([openrig pkgs.nodejs_22 pkgs.tmux agents.herdr runtimePackage]
       ++ lib.optional hindsightEnabled codexHindsightWrapper);
 
   # OpenRig's default port; nothing here overrides it.
@@ -95,8 +96,9 @@ in {
   };
 
   config = {
-    # Herdr's viewer panes need tmux on the session PATH.
-    environment.systemPackages = [openrig pkgs.tmux agents.herdr runtimePackage];
+    # Herdr's viewer panes need tmux on the session PATH. Seats need python3: OpenRig's
+    # refocus hook runs it by name, and so do the pipeline scripts seats run.
+    environment.systemPackages = [openrig pkgs.tmux agents.herdr runtimePackage pkgs.python3];
 
     nix.settings = {
       substituters = ["https://cache.numtide.com"];
