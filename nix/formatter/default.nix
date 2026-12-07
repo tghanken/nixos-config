@@ -45,6 +45,9 @@
       shell = {
         shfmt = {
           enable = true;
+          # treefmt-nix no longer defaults to these; keep the repo's existing style.
+          indent_size = 2;
+          simplify = true;
         };
         shellcheck = {
           enable = true;
