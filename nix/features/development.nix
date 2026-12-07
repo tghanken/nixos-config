@@ -1,11 +1,25 @@
 {
   inputs,
+  lib,
   pkgs,
   ...
 }: let
   llm-agents = inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system};
   unstable = import inputs.nixpkgs-unstable {
     system = pkgs.stdenv.hostPlatform.system;
+  };
+
+  # On Linux pi copies only through wl-copy, xclip or xsel, found by name on PATH. The desktop
+  # is X11, so give pi xclip itself: that reaches every pi process (terminals, Zed's pi-acp and
+  # OpenRig seats, which get a curated PATH). Suffixed, so a clipboard tool already on PATH wins.
+  pi = pkgs.symlinkJoin {
+    name = "pi-${llm-agents.pi.version}";
+    paths = [llm-agents.pi];
+    nativeBuildInputs = [pkgs.makeWrapper];
+    postBuild = ''
+      wrapProgram $out/bin/pi --suffix PATH : ${lib.makeBinPath [pkgs.xclip]}
+    '';
+    inherit (llm-agents.pi) meta;
   };
 in {
   # System development tooling
@@ -97,9 +111,7 @@ in {
         python3Packages.python-lsp-server
         gopls
       ]
-      ++ (with llm-agents; [
-        pi
-      ]);
+      ++ [pi];
   };
 
   disko.devices.zpool.zroot.datasets = {
