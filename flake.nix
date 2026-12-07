@@ -34,11 +34,7 @@
     # NixOs Inputs
     agenix = {
       url = "github:ryantm/agenix";
-      # TODO: Enable once darwin is setup
-      inputs.darwin.follows = "";
-      inputs.home-manager.follows = "home-manager";
       inputs.nixpkgs.follows = "nixpkgs";
-      inputs.systems.follows = "systems";
     };
     agenix-rekey = {
       url = "github:oddlama/agenix-rekey";
