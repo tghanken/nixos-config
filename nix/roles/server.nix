@@ -11,6 +11,10 @@
 
   config = lib.mkMerge [
     {
+      # Wired-only servers: systemd-networkd for fast boot (no NetworkManager).
+      networking.networkmanager.enable = false;
+      networking.useNetworkd = true;
+
       features.backup.enable = lib.mkDefault true;
       storage.role = lib.mkDefault (
         if config.roles.server.qemu
