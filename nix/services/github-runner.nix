@@ -277,6 +277,14 @@ top @ {
             serviceOverrides = {
               PrivateUsers = false;
               RestrictNamespaces = false;
+              # nixpkgs ships Restart=on-success, which only covers the
+              # ephemeral exit-after-job flow. A failed start (e.g. a
+              # transient network error during registration in ExecStartPre)
+              # would otherwise leave the runner dead until the next deploy.
+              # serviceOverrides merges at the same priority as the module's
+              # own definitions, so Restart needs mkForce.
+              Restart = lib.mkForce "always";
+              RestartSec = "1min";
               SupplementaryGroups = optionals cfg.dockerSocket ["docker"];
               BindPaths =
                 (optionals cfg.dockerSocket ["/var/run/docker.sock"])
