@@ -13,6 +13,16 @@
   # Storage role
   storage.role = "workstation";
 
+  # Workstations have Wi-Fi: NetworkManager manages all links exclusively
+  # (systemd-networkd would fight it for DHCP and wireless associations).
+  networking.networkmanager.enable = true;
+  networking.useNetworkd = false;
+
+  # Wi-Fi/Ethernet connection profiles (PSKs, static configs) survive reboots
+  environment.persistence."/persist/host".directories = [
+    "/etc/NetworkManager/system-connections"
+  ];
+
   # List secrets of the whole repo that need rotating at the start of each shell
   secretRotation.warn = true;
 

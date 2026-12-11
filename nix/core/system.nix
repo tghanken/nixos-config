@@ -40,17 +40,12 @@
     autoSnapshot.enable = true;
   };
 
-  # Networking
-  networking.networkmanager.enable = true;
-  networking.useNetworkd = true;
+  # Networking: the manager itself is chosen by the role, never both at once.
+  # Running NetworkManager and systemd-networkd together makes two DHCP clients
+  # and two link managers fight over the same NICs (see #90 for why networkd was
+  # introduced: faster boot on servers).
   networking.dhcpcd.enable = false;
   systemd.network.wait-online.enable = false;
-
-  environment.persistence."/persist/host" = {
-    directories = [
-      "/etc/NetworkManager/system-connections"
-    ];
-  };
 
   # Determinate Nix daemon tuning
   environment.etc."nix/nix.custom.conf".text = "eval-cores = 0";
