@@ -40,6 +40,15 @@ in {
     # Claude rewrites .claude.json by atomic rename, which fails on a bind-mounted single file.
     home.sessionVariables.CLAUDE_CONFIG_DIR = "${home}/.claude";
 
+    # codex and claude-code release frequently; run them straight from the numtide
+    # flake instead of the versions pinned in the system closure. The trailing `--`
+    # forwards every argument (e.g. `codex --approve-for-me`); scripts and
+    # non-interactive shells still use the system packages on PATH.
+    programs.bash.shellAliases = {
+      codex = "nix run github:numtide/llm-agents.nix#codex --";
+      claude = "nix run github:numtide/llm-agents.nix#claude-code --";
+    };
+
     # herdr writes a default config.toml if it starts before home-manager has linked this one.
     xdg.configFile."herdr/config.toml".force = true;
     xdg.configFile."herdr/config.toml".text = ''
