@@ -113,12 +113,7 @@ in {
   systemd.services.llama-cpp-models.serviceConfig.TimeoutStartSec = lib.mkForce "4h";
 
   services.llama-cpp = {
-    # TEMPORARY: back to plain `unstable.llama-cpp-vulkan` (and drop the nixpkgs-master flake
-    # input) once nixos-unstable has llama-cpp 1.1.1.
-    package =
-      if lib.versionAtLeast unstable.llama-cpp-vulkan.version "1.1.1"
-      then unstable.llama-cpp-vulkan
-      else inputs.nixpkgs-master.legacyPackages.${pkgs.stdenv.hostPlatform.system}.llama-cpp-vulkan;
+    package = unstable.llama-cpp-vulkan;
     settings = {
       host = "127.0.0.1";
       port = 8080;
