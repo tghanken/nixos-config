@@ -45,12 +45,14 @@ in {
       preset = {
         # Capped at 512K of the native 1M. On 2026-12-04, after a 734K-token prompt, every request
         # (fresh prompts included) produced one repeated character until the model was reloaded.
-        # Only 10 of 40 layers are full attention (2 KV heads x 256), so the q8_0 KV cache is
-        # ~5.3 GiB at 512K tokens (~10 GiB at f16).
+        # Only 10 of 40 layers are full attention (2 KV heads x 256), so the all-q8_0 KV cache is
+        # ~5.3 GiB at 512K tokens (~10 GiB at f16, ~8 GiB with K q8_0 + V f16).
         ctx-size = 524288;
-        flash-attn = "on"; # required for the quantized V cache
+        flash-attn = "on"; # works with either cache type below
+        # q8_0 on both K and V triggers Qwen4's endless-"/" repetition loop on Vulkan; keep V
+        # unquantized, which is reliable without the extra memory of f16 everywhere.
         cache-type-k = "q8_0";
-        cache-type-v = "q8_0";
+        cache-type-v = "f16";
 
         # Two conversations at once (e.g. pi and Zed) share the one 512K-token KV pool; either may
         # use all of it. Idle slots are saved to the host RAM prompt cache and cleared when another
@@ -80,7 +82,9 @@ in {
         top-p = "0.95";
         top-k = 20;
         min-p = "0.0";
-        presence-penalty = "0.0";
+        # Non-zero to break self-reinforcing repetition loops (e.g. endless "/"); Qwen's model
+        # card recommends 0-2. Start low; raise toward 1.0 if loops persist.
+        presence-penalty = "0.3";
       };
     };
 
