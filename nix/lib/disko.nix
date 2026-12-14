@@ -226,6 +226,35 @@
               "com.sun:auto-snapshot" = "false";
             };
           };
+          # Throwaway scratch datasets. Agent test gates run fsync-heavy suites in the
+          # Nix sandbox (S3 servers, sqlite), which on local/nix wrote ~1.3 TB/day/drive,
+          # doubled by the ZIL; agents also fill /tmp with repo copies and build output.
+          # Nothing here must survive a crash, so skip sync writes and keep a single
+          # copy of most metadata. On an existing host, create both before switching (-u: mount /tmp at next boot):
+          #   zfs create -o mountpoint=/nix/var/nix/builds -o sync=disabled \
+          #     -o redundant_metadata=most -o com.sun:auto-snapshot=false zroot/local/nix-builds
+          #   zfs create -u -o mountpoint=/tmp -o sync=disabled \
+          #     -o redundant_metadata=most -o com.sun:auto-snapshot=false zroot/local/tmp
+          "local/nix-builds" = {
+            type = "zfs_fs";
+            mountpoint = "/nix/var/nix/builds";
+            options = {
+              sync = "disabled";
+              redundant_metadata = "most";
+              "com.sun:auto-snapshot" = "false";
+            };
+          };
+          # Outside local/root, so the boot rollback no longer empties it:
+          # storage.nix sets boot.tmp.cleanOnBoot instead.
+          "local/tmp" = {
+            type = "zfs_fs";
+            mountpoint = "/tmp";
+            options = {
+              sync = "disabled";
+              redundant_metadata = "most";
+              "com.sun:auto-snapshot" = "false";
+            };
+          };
           "local/var" = {
             type = "zfs_fs";
             mountpoint = "/var";

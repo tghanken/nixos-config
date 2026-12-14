@@ -53,6 +53,8 @@ in {
         inherit (config.storage) role disks;
         swap = lib.filterAttrs (_: v: v != null) config.storage.swap;
       };
+      # /tmp is its own dataset (local/tmp), outside the root rollback; empty it at boot.
+      boot.tmp.cleanOnBoot = true;
     })
   ];
 }
