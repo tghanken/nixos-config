@@ -10,8 +10,8 @@
   };
 
   # On Linux pi copies only through wl-copy, xclip or xsel, found by name on PATH. The desktop
-  # is X11, so give pi xclip itself: that reaches every pi process (terminals, Zed's pi-acp and
-  # OpenRig seats, which get a curated PATH). Suffixed, so a clipboard tool already on PATH wins.
+  # is X11, so give pi xclip itself: that reaches every pi process (terminals and Zed's
+  # pi-acp). Suffixed, so a clipboard tool already on PATH wins.
   pi = pkgs.symlinkJoin {
     name = "pi-${llm-agents.pi.version}";
     paths = [llm-agents.pi];
