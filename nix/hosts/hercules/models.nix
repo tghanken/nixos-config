@@ -6,7 +6,6 @@
   ...
 }: let
   codingModel = "qwen4-35b-a3b";
-  memoryModel = "gemma-4-e2b-it";
   llama = config.services.llama-cpp;
   endpoint = "http://${llama.settings.host}:${toString llama.settings.port}";
   unstable = inputs.nixpkgs-unstable.legacyPackages.${pkgs.stdenv.hostPlatform.system};
@@ -87,24 +86,6 @@ in {
         presence-penalty = "0.3";
       };
     };
-
-    ${memoryModel} = {
-      repository = "unsloth/gemma-4-E2B-it-GGUF";
-      revision = "0314792d7f1f7e229411f620751375812bb9faf2";
-      weights = {
-        file = "gemma-4-E2B-it-Q4_K_M.gguf";
-        sha256 = "740185b21d22ceb83a11c3aa62ad5842ef32c70f6096d756bbee85a1e4ec34b8";
-      };
-      preset = {
-        ctx-size = 131072;
-        # Hindsight retains and reflects for several agents at once. Its prompts rarely share a
-        # prefix, so a small RAM prompt cache is enough (--cache-ram is per model process).
-        parallel = 2;
-        kv-unified = true;
-        cache-ram = 2048;
-        reasoning = "off";
-      };
-    };
   };
 
   services.localModels.codingModel = codingModel;
@@ -117,25 +98,15 @@ in {
     settings = {
       host = "127.0.0.1";
       port = 8080;
-      models-max = 2; # the coding model and Hindsight's memory model
+      models-max = 1;
       sleep-idle-seconds = 1800;
     };
-  };
-
-  services.hindsight.llm = {
-    baseUrl = "${endpoint}/v1";
-    model = memoryModel;
-  };
-
-  systemd.services.docker-hindsight = {
-    wants = ["llama-cpp.service"];
-    after = ["llama-cpp.service"];
   };
 
   home-manager.users.tghanken.programs.pi = {
     # Where pi's built-in llama.cpp provider finds the router, stored as `/login llama.cpp`
     # would. Unlike an environment variable, it reaches every pi process: terminals started
-    # before a switch, Zed's pi-acp and OpenRig seats (which get a curated environment).
+    # before a switch, and Zed's pi-acp.
     credentials."llama.cpp" = {
       type = "api_key";
       env.LLAMA_BASE_URL = endpoint;

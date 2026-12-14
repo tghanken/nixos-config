@@ -10,7 +10,6 @@
   github_runner_tghanken = "2027-12-03";
   nix_gh_read_pat = "2027-12-03";
   nix_store_signing_key = "never";
-  openrig_gh_token = "2027-12-05";
   restic_password = "never";
   restic_r2_env = "2027-12-03";
   syncthing_key = "never";

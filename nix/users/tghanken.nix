@@ -117,7 +117,7 @@ in {
         programs.bash.historyFile = "${home}/.local/state/bash/history";
 
         programs.bash.initExtra = lib.mkIf hasGhToken ''
-          # An OpenRig seat already has its own GH_TOKEN; keep it.
+          # Keep a GH_TOKEN that is already set.
           if [ -z "''${GH_TOKEN:-}" ] && [ -r ${config.age.secrets.gh_token_tghanken.path} ]; then
             GH_TOKEN="$(< ${config.age.secrets.gh_token_tghanken.path})"
             export GH_TOKEN

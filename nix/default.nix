@@ -16,7 +16,6 @@
     };
     services = {
       github-runner = ./services/github-runner.nix;
-      hindsight = ./services/hindsight.nix;
       restic-rest-server = ./services/restic-rest-server.nix;
     };
     features = {
@@ -24,7 +23,6 @@
       backup = ./features/backup.nix;
       development = ./features/development.nix;
       gaming = ./features/gaming.nix;
-      openrig = ./features/openrig.nix;
       sync = ./features/sync.nix;
     };
     users = {
