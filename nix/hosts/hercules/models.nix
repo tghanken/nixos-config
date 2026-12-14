@@ -1,127 +1,128 @@
-{
-  config,
-  inputs,
-  lib,
-  pkgs,
-  ...
-}: let
-  codingModel = "qwen4-35b-a3b";
-  llama = config.services.llama-cpp;
-  endpoint = "http://${llama.settings.host}:${toString llama.settings.port}";
-  unstable = inputs.nixpkgs-unstable.legacyPackages.${pkgs.stdenv.hostPlatform.system};
+# Local models on hercules (Ryzen AI MAX+ 395, Radeon 8060S: Strix Halo, gfx1151), served by Gufo
+# behind llama-swap at http://127.0.0.1:8080. Values follow Gufo's docs (docs/install.md and
+# docs/models/*.md in the pinned release).
+{config, ...}: let
+  models = config.services.localModels;
+  coding = models.codingModel;
+  codingOptions = models.models.${coding}.options;
 in {
   imports = [../../services/local-models.nix];
 
-  # Qwen4 (llama.cpp PR #33626) needs llama.cpp 1.1.1 or later. Fail evaluation, rather than the
-  # model load, until `nix flake update nixpkgs-unstable` brings it in.
-  assertions = [
-    {
-      assertion = lib.versionAtLeast llama.package.version "1.1.1";
-      message = "${codingModel} needs llama.cpp 1.1.1 or later, but nixpkgs-unstable has ${llama.package.version}. Run `nix flake update nixpkgs-unstable`.";
-    }
+  # Gufo's memory settings (docs/install.md): the GPU shares system RAM through the GTT, not a
+  # BIOS reservation. REQUIRES the BIOS UMA frame buffer (iGPU memory) at its 512 MiB minimum:
+  # these values hand the GPU all of a 128 GiB machine's RAM but 4 GiB, which is more memory than
+  # exists while the BIOS still reserves 64 GiB. They are Gufo's for a MemTotal of 125,635 MiB;
+  # `gufo diagnose` prints the exact values for this machine's MemTotal.
+  boot.kernelParams = [
+    "amdgpu.gttsize=121539"
+    "ttm.pages_limit=31113984"
   ];
 
-  services.localModels.models = {
-    # https://unsloth.ai/docs/models/qwen4
-    ${codingModel} = {
-      repository = "unsloth/Qwen4-35B-A3B-GGUF";
-      revision = "85a51187d937d87d799be9a10fa30732ee31432c";
-      weights = [
+  services.localModels = {
+    codingModel = "qwen4-35b-a3b";
+
+    models = {
+      # docs/models/qwen4-35b-a3b.md. Thinking is on by default; requests choose reasoning_effort.
+      # Sampling is left to the model card presets Gufo applies (thinking: temperature 1.0,
+      # top-p 0.95, top-k 20; non-thinking: 0.7, 0.8, 20 and presence penalty 1.5).
+      qwen4-35b-a3b = {
+        model = "qwen4-35b-a3b-q4";
+        group = "chat";
+        preload = true;
+        # Disk tier for the prompt cache: conversations survive restarts, RAM eviction and swaps to
+        # other chat models. gufo writes each conversation's latest checkpoint during idle time;
+        # the cap bounds the space, and requests can opt out with `cache_persist: false`.
+        # 128 GiB holds ~20 full 256K conversations (about 23 KB per token); restoring one takes about
+        # a second, against minutes to process it again. Grow it here; the pool has room.
+        diskCacheBytes = 128 * 1024 * 1024 * 1024; # 128 GiB
+        # The coding factory caps its own requests at `sessions` and queues the rest. Let llama-swap
+        # pass everything (its default turns the 11th concurrent request away) and Gufo queue it.
+        concurrencyLimit = 64;
+        options = {
+          # DFlash2 is the fastest mode for this model (measured here: 134 vs 97 tok/s for MTP).
+          speculative = "dflash2";
+          dflashModel = "${models.directory}/qwen4-35b-a3b-q4/Qwen4-35B-A3B-DFlash2-Q4_K_M.gguf";
+          # The image projector beside the model is found by itself.
+
+          # Throughput for the coding factory: requests computed at once. Each session reserves its
+          # full context whether used or not, about 23 GiB per million tokens (sessions x context),
+          # so 6 x 256K holds ~35 GiB. Measured here at 8 x 128K: 1 to 8 parallel requests raised
+          # total throughput ~1.7x, most of it by 4. Set the factory's concurrency cap to match.
+          sessions = 6;
+          context = 262144;
+          # Requests beyond the sessions wait here instead of failing with 429.
+          maxPending = 64;
+          # Long agent conversations with screenshots outgrow the 8 MiB default.
+          maxRequestBytes = 64 * 1024 * 1024;
+
+          # Requests that set no max_tokens stop at 32K generated tokens, reasoning included; on
+          # 2026-12-04 a garbage response ran for 10.5 hours.
+          maxTokens = 32768;
+          # Exit if generation stops making progress, as on a GPU hang; llama-swap restarts it.
+          stallTimeoutMs = 300000;
+        };
+      };
+
+      # docs/models/embeddinggemma-2.md: POST /v1/embeddings. Clients add the task prefixes
+      # ("task: search result | query: ...", "title: ... | text: ...").
+      embeddinggemma-2 = {
+        model = "embeddinggemma-2";
+        modality = "embedding";
+        group = "resident";
+        preload = true;
+        listed = false; # keep it out of chat model pickers
+      };
+
+      # docs/models/qwen3-reranker-0.6b.md: POST /v1/rerank. Cohere's /v2/rerank needs llama-swap's
+      # per-model path: http://127.0.0.1:8080/upstream/qwen3-reranker-0.6b/v2/rerank.
+      "qwen3-reranker-0.6b" = {
+        model = "qwen3-reranker-0.6b";
+        modality = "rerank";
+        group = "resident";
+        preload = true;
+        listed = false;
+      };
+    };
+  };
+
+  # pi talks to llama-swap as an OpenAI-compatible endpoint (pi's llama.cpp provider needs
+  # llama.cpp's router API, which Gufo doesn't implement).
+  home-manager.users.tghanken.programs.pi = {
+    models.providers.gufo = {
+      baseUrl = "${models.endpoint}/v1";
+      api = "openai-completions";
+      apiKey = "gufo"; # makes the provider available; neither llama-swap nor Gufo checks it
+      models = [
         {
-          file = "UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf";
-          sha256 = "c70ce391c1a6bb464837e52c5c5648292cb48b7ab38fb01b2238ed0676b97cb8";
-        }
-        {
-          # Holds the engram (n-gram embedding), which stays on disk; see load-mode below.
-          file = "UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf";
-          sha256 = "419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4";
+          id = coding;
+          name = "Qwen4 35B-A3B (gufo)";
+          reasoning = true;
+          # Gufo's reasoning_effort values for Qwen4: none, low, high (its default), xhigh.
+          thinkingLevelMap = {
+            off = "none";
+            minimal = null;
+            low = "low";
+            medium = null;
+            high = "high";
+            xhigh = "xhigh";
+          };
+          input = ["text" "image"];
+          contextWindow = codingOptions.context;
+          inherit (codingOptions) maxTokens;
+          compat = {
+            supportsReasoningEffort = true;
+            thinkingFormat = "openai";
+            maxTokensField = "max_tokens";
+            supportsUsageInStreaming = true;
+            supportsStore = false;
+            supportsStrictMode = false;
+          };
         }
       ];
-      projector = {
-        file = "mmproj-BF16.gguf";
-        sha256 = "db3ccef727493272bd338ca87a3e186caaf5fe442118de1c561f7e07ac15a70e";
-      };
-      preset = {
-        # Capped at 512K of the native 1M. On 2026-12-04, after a 734K-token prompt, every request
-        # (fresh prompts included) produced one repeated character until the model was reloaded.
-        # Only 10 of 40 layers are full attention (2 KV heads x 256), so the all-q8_0 KV cache is
-        # ~5.3 GiB at 512K tokens (~10 GiB at f16, ~8 GiB with K q8_0 + V f16).
-        ctx-size = 524288;
-        flash-attn = "on"; # works with either cache type below
-        # q8_0 on both K and V triggers Qwen4's endless-"/" repetition loop on Vulkan; keep V
-        # unquantized, which is reliable without the extra memory of f16 everywhere.
-        cache-type-k = "q8_0";
-        cache-type-v = "f16";
-
-        # Two conversations at once (e.g. pi and Zed) share the one 512K-token KV pool; either may
-        # use all of it. Idle slots are saved to the host RAM prompt cache and cleared when another
-        # task needs the room, then restored on their next turn.
-        # The router's own CLI flags override presets, so every model sets parallel itself.
-        parallel = 2;
-        kv-unified = true;
-        # A saved conversation is ~10 KiB/token plus up to ~2 GiB of context checkpoints, so a
-        # full 512K-token one is ~7.3 GiB; 16 GiB holds two (the 8 GiB default holds one).
-        cache-ram = 16384;
-
-        # Cap each response, reasoning included, at 32K tokens: the default is unlimited, and on
-        # 2026-12-04 a garbage response ran for 10.5 hours, filling the shared KV cache.
-        n-predict = 32768;
-
-        # Read the engram rows from disk on demand instead of keeping ~11 GB resident.
-        load-mode = "mmap";
-        lazy-mode = "on";
-        override-tensor = "per_layer_token_embd=CPU";
-
-        # Built-in multi-token prediction: ~1.3x decode; Unsloth found depth 2 fastest.
-        spec-type = "draft-mtp";
-        spec-draft-n-max = 2;
-
-        # Unsloth's thinking-mode sampler, which it recommends for coding and agentic work.
-        temp = "1.0";
-        top-p = "0.95";
-        top-k = 20;
-        min-p = "0.0";
-        # Non-zero to break self-reinforcing repetition loops (e.g. endless "/"); Qwen's model
-        # card recommends 0-2. Start low; raise toward 1.0 if loops persist.
-        presence-penalty = "0.3";
-      };
-    };
-  };
-
-  services.localModels.codingModel = codingModel;
-
-  # The Qwen4 shards are ~37 GB.
-  systemd.services.llama-cpp-models.serviceConfig.TimeoutStartSec = lib.mkForce "4h";
-
-  services.llama-cpp = {
-    package = unstable.llama-cpp-vulkan;
-    settings = {
-      host = "127.0.0.1";
-      port = 8080;
-      models-max = 1;
-      sleep-idle-seconds = 1800;
-    };
-  };
-
-  home-manager.users.tghanken.programs.pi = {
-    # Where pi's built-in llama.cpp provider finds the router, stored as `/login llama.cpp`
-    # would. Unlike an environment variable, it reaches every pi process: terminals started
-    # before a switch, and Zed's pi-acp.
-    credentials."llama.cpp" = {
-      type = "api_key";
-      env.LLAMA_BASE_URL = endpoint;
     };
     settings = {
-      defaultProvider = "llama.cpp";
-      defaultModel = codingModel;
-    };
-    # Unsloth's non-thinking sampler. The thinking sampler is the server's default, set above.
-    models.providers."llama.cpp".modelOverrides.${codingModel}.samplingParamsByThinkingLevel.off = {
-      temperature = 0.7;
-      top_p = 0.8;
-      top_k = 20;
-      min_p = 0.0;
-      presence_penalty = 1.5;
+      defaultProvider = "gufo";
+      defaultModel = coding;
     };
   };
 }

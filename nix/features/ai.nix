@@ -19,9 +19,14 @@ in {
     ]);
   # Binary cache for the llm-agents flake (same values its nixConfig asks for), so the
   # daemon substitutes claude-code, codex, etc. instead of building them.
+  # The gufo cache (values from Gufo's install guide) serves its ROCm toolchain and, for most
+  # revisions, Gufo itself.
   nix.settings = {
-    substituters = ["https://cache.numtide.com"];
-    trusted-public-keys = ["niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g="];
+    substituters = ["https://cache.numtide.com" "https://gufo.cachix.org"];
+    trusted-public-keys = [
+      "niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g="
+      "gufo.cachix.org-1:rfZe3n4lHINgyoACKzs5EthIZmBNvEyCCtufUpth0PE="
+    ];
   };
 
   hardware.graphics.extraPackages = with pkgs; [
