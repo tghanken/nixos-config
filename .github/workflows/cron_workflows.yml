@@ -10,8 +10,12 @@ jobs:
     steps:
       - name: 🖥️ Checkout git branch
         uses: actions/checkout@v5
+      # This job runs on a self-hosted NixOS runner container, which has no
+      # Docker daemon, so we cannot use container-based actions here. The
+      # official action is a plain Node action and mints the installation
+      # token via the REST API instead.
       - name: 🎟 Get GitHub App token
-        uses: navikt/github-app-token-generator@b96ff604b2300989cd1105e3fad09199fca56681
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         id: get-token
         with:
           app-id: ${{ secrets.GH_APP_ID }}
