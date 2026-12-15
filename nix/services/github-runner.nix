@@ -360,6 +360,10 @@ in {
           which
           coreutils
           cachix
+          # Many JavaScript actions (e.g. DeterminateSystems/update-flake-lock)
+          # shell out to `node`, which is otherwise not on PATH in the
+          # runner container.
+          nodejs
         ]
         # Without the socket the Docker CLI has nothing to talk to.
         ++ optionals cfg.dockerSocket [docker];

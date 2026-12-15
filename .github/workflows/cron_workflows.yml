@@ -20,15 +20,8 @@ jobs:
         with:
           app-id: ${{ secrets.GH_APP_ID }}
           private-key: ${{ secrets.GH_APP_PRIVATE_KEY }}
-      # update-flake-lock shells out to `node`, which is not on PATH in the
-      # runner container. Provision it from this repo's nixpkgs input; the
-      # derivation is cached, so this takes ~1s after the first run.
-      - name: 🧩 Add Node.js to PATH
-        shell: bash
-        run: |
-          node_path=$(nix build --no-link --print-out-paths --inputs-from . nixpkgs#nodejs_24)
-          "$node_path/bin/node" --version
-          printf '%s\n' "$node_path/bin" >> "$GITHUB_PATH"
+      # `node` comes from the runner module's extraPackages (nix/services/
+      # github-runner.nix); no per-workflow PATH setup needed.
       - name: 🔒 Update flake.lock
         uses: DeterminateSystems/update-flake-lock@main
         with:
