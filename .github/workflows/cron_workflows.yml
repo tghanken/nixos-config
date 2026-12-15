@@ -20,6 +20,8 @@ jobs:
         with:
           app-id: ${{ secrets.GH_APP_ID }}
           private-key: ${{ secrets.GH_APP_PRIVATE_KEY }}
+      # `node` comes from the runner module's extraPackages (nix/services/
+      # github-runner.nix); no per-workflow PATH setup needed.
       - name: 🔒 Update flake.lock
         uses: DeterminateSystems/update-flake-lock@main
         with:
