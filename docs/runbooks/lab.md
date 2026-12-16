@@ -4,10 +4,15 @@ Each QEMU/KVM guest has its own UEFI bootloader, Nix store and generations.
 OVMF variables persist at `/var/lib/<name>/OVMF_VARS.fd`. Host changes can
 restart QEMU, so schedule them around guest workloads.
 
-| Guest | vCPUs | RAM     | System | Work    | Bridge | Gateway   | Guest IPv4   |
-| ----- | ----- | ------- | ------ | ------- | ------ | --------- | ------------ |
-| lab   | 8     | 16 GiB  | 64 GiB | 128 GiB | br-lab | 10.77.0.1 | 10.77.0.2/30 |
-| web   | 1     | 512 MiB | 16 GiB | none    | br-web | 10.77.1.1 | 10.77.1.2/30 |
+| Guest | vCPUs | RAM     | System | Work    | Bridge | Gateway   | Guest IPv4   | MAC               |
+| ----- | ----- | ------- | ------ | ------- | ------ | --------- | ------------ | ----------------- |
+| lab   | 8     | 16 GiB  | 64 GiB | 128 GiB | br-lab | 10.77.0.1 | 10.77.0.2/30 | 52:54:00:77:00:02 |
+| web   | 1     | 512 MiB | 16 GiB | none    | br-web | 10.77.1.1 | 10.77.1.2/30 | 52:54:00:77:01:02 |
+
+After switching hercules to the new configuration, restart each installed
+guest with `systemctl restart lab.service` or `systemctl restart web.service`
+so QEMU picks up its fixed MAC. Existing guests keep working because their
+static network configuration matches the virtio NIC type regardless of MAC.
 
 ## Prepare hercules
 
@@ -34,24 +39,56 @@ Each unit skips startup until its ISO or persistent EFI variables exist.
 
 ## Install one guest at a time
 
-On hercules set `ISO` to a verified x86_64 NixOS minimal installer ISO.
-As root choose the uninstalled guest and attach its serial console.
+On the deployment machine use the primary host account for the existing
+`hercules` SSH alias. Add these entries to `~/.ssh/config`.
 
-```sh
-vm=lab # or vm=web
-install -m 0644 "$ISO" "/run/$vm.iso"
-systemctl start "$vm"
-socat -,raw,echo=0,escape=0x1d "UNIX-CONNECT:/run/$vm/serial"
+```sshconfig
+Host lab
+  HostName 10.77.0.2
+Host web
+  HostName 10.77.1.2
+Host lab web
+  User root
+  ProxyJump hercules
 ```
 
-In a second root shell on hercules set the same guest name. Once the serial
-socket connects, remove the ISO path and resume QEMU. It keeps the open ISO
-for this session and boots from CD only once.
+### Boot the VM installer
+
+On hercules run `nix build .#vm-installer-iso` in this repo. From the same
+directory as root, select the uninstalled guest. Wait for its monitor socket
+before removing the ISO path. QEMU keeps the open image and boots it once.
 
 ```sh
 vm=lab # or vm=web
-rm "/run/$vm.iso"
-echo cont | socat - "UNIX-CONNECT:/run/$vm/monitor"
+install -m 0644 result/iso/*.iso "/run/$vm.iso"
+systemctl start "$vm"
+timeout 30 sh -c 'until test -S "$1"; do sleep 0.2; done' sh "/run/$vm/monitor" &&
+  rm "/run/$vm.iso" &&
+  echo cont | socat - "UNIX-CONNECT:/run/$vm/monitor"
+```
+
+The default entry boots on ttyS0. For a MAC starting with `52:54:00:77`,
+the installer reads the fifth byte as the hexadecimal subnet number and
+uses the corresponding address and gateway above. It probes the gateway
+by ARP for confirmation and keeps the address even without a reply.
+For other MACs it tries lab first, then web if lab does not answer.
+Both use DNS 1.1.1.1. Root SSH accepts the
+public keys in `nix/users/tghanken.keys`. No console input is needed.
+
+On the deployment machine wait for `ssh lab` or `ssh web` to answer through
+the aliases above. These connect as root to 10.77.0.2 or 10.77.1.2 via
+hercules. Verify the live host key against the boot output on the serial
+socket (attach before sending `cont` to capture it). Skip to **Install NixOS**.
+
+### Manual fallback
+
+For a stock minimal x86_64 NixOS ISO, set `ISO` to the verified image path
+on hercules. As root run the same start sequence with `"$ISO"` in place of
+`result/iso/*.iso`. Before removing the path and sending `cont`, attach in a
+second root shell with the same `vm` value. Use Ctrl-] to detach.
+
+```sh
+socat -,raw,echo=0,escape=0x1d "UNIX-CONNECT:/run/$vm/serial"
 ```
 
 Select the installer’s **Serial** entry. Use `sudo -i` and identify the
@@ -72,18 +109,7 @@ ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
 lsblk
 ```
 
-On the deployment machine use the primary host account for the existing
-`hercules` SSH alias. Add these entries to `~/.ssh/config`.
-
-```sshconfig
-Host lab
-  HostName 10.77.0.2
-Host web
-  HostName 10.77.1.2
-Host lab web
-  User root
-  ProxyJump hercules
-```
+### Install NixOS
 
 In each guest’s own flake configure Disko for GPT on `/dev/vda` with a FAT
 EFI partition mounted at `/boot` and a root partition. Only lab has a second
@@ -95,12 +121,14 @@ generations for recovery.
 
 **Installation repartitions the selected guest’s disks.** Check the
 fingerprint against the console, hostname and disk sizes before installing.
-Run this in the guest flake directory. The live ISO already runs NixOS.
+Run this in the guest flake directory. Set `extra` to a private directory
+outside the repo containing this guest’s pre-generated host keys under
+`etc/ssh/`. The live ISO already runs NixOS, so skip kexec.
 
 ```sh
 vm=lab # or vm=web
 ssh "$vm" lsblk
-nixos-anywhere --flake ".#$vm" --phases disko,install,reboot --target-host "root@$vm"
+nixos-anywhere --flake ".#$vm" --phases disko,install,reboot --extra-files "$extra" --target-host "root@$vm"
 ```
 
 Verify the installed SSH fingerprint via serial before replacing the
