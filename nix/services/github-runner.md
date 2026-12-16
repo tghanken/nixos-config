@@ -138,6 +138,15 @@ registration, which avoids stale credentials after GitHub deletes idle
 runners. GitHub runner names look like
 `tghanken-nixos-config-hercules-01` (zero-padded index).
 
+## Verification
+
+The [runner specification](../../.bloomery/specs/RUNNER/README.md)
+separates manual registration checks from automated recovery scenarios.
+Run `nix build -L --no-link path:.#checks.x86_64-linux.github-runner-health-test`
+to exercise the packaged watchdog with simulated systemd responses.
+Use `bloomery spec trace RUNNER-HEALTH-DECISION-001` in the dev shell to
+find the check for stable listeners.
+
 ## Automatic recovery
 
 By default, each owner gets a host timer named `<container>-health.timer`.

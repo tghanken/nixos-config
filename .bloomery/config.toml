@@ -1,0 +1,105 @@
+# Bloomery workspace configuration (https://github.com/actionable-work/bloomery).
+# This repository is a pure NixOS configuration flake: the root Cargo
+# workspace is intentionally empty and exists only so Bloomery can lock and
+# check the flake. All real outputs (nixosConfigurations, colmena, packages,
+# apps, devShells, formatter and checks) come from the flake-parts flake in
+# nix/ and are passed through via bloomery.mkFlake's extraOutputs.
+version = 4
+
+[build]
+cargoLock = "Cargo.lock"
+cargoToml = "Cargo.toml"
+devPackages = false
+libPackages = false
+profileName = "release"
+unify = true
+# The placeholder member exists only to satisfy Cargo's non-empty virtual
+# workspace rule; Bloomery builds and checks no members in this repo.
+members = []
+
+# The repository's own devShell (nix/devshells/default.nix) stays the default;
+# it already carries the Bloomery CLI.
+[devShell]
+enable = false
+
+[checks]
+enable = true
+
+# No Rust dependencies exist in this workspace, so the crate dependency
+# policy gates have nothing to scan.
+[checks.bans]
+enable = false
+
+[checks.lockFreshness]
+enable = false
+
+[checks.packages]
+enable = false
+
+[checks.yanked]
+enable = false
+
+[checks.vulnerabilities]
+enable = false
+
+[checks.licenses]
+enable = false
+
+# This repository has no Rust code, and the placeholder workspace member is
+# not a selected build target (members = [] above), so Bloomery's Rust-only
+# gates have nothing to analyse. They are stated explicitly so check selection
+# has unambiguous controls (no "missing check control" warnings).
+[checks.crates]
+enable = false
+
+[checks.workspaceDependencies]
+enable = false
+
+[checks.noDefaultFeatures]
+enable = false
+
+[checks.testDuration]
+enable = false
+
+# Evaluation-cost profiling needs an explicit `bloomery check --init-eval-costs`
+# baseline; leave it off until this flake opts in.
+[checks.evalCost]
+enable = false
+
+[checks.slowTests]
+enable = false
+
+[checks.codeHealth]
+enable = false
+
+[checks.clippySuppressions]
+enable = false
+
+[checks.unusedDependencies]
+enable = false
+compiler = false
+
+# Trace EARS requirements in .bloomery/specs to their tests.
+[checks.specifications]
+enable = true
+maxRequirementsPerTest = 5
+maxTestsPerRequirement = 5
+# Legacy NixOS checks are not specification tests yet; report, do not fail.
+untiedTests = "report"
+requireCrateOwnership = false
+
+[specs]
+dir = "specs"
+
+[scanners]
+
+[scanners.nix]
+enabled = true
+paths = ["*.nix", "nix/**/*.nix"]
+testPaths = ["**/*.test.nix"]
+
+[scanners.rust]
+enabled = false
+
+[scanners.playwright]
+enabled = false

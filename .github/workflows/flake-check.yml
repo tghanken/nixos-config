@@ -18,4 +18,4 @@ jobs:
         with:
           persist-credentials: false
       - name: flake-check
-        run: nix flake check -L --option eval-cores 0
+        run: nix develop . --command bloomery check

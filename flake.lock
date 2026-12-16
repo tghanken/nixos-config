@@ -85,6 +85,32 @@
         "type": "github"
       }
     },
+    "bloomery": {
+      "inputs": {
+        "flake-parts": [
+          "flake-parts"
+        ],
+        "nixpkgs": [
+          "nixpkgs"
+        ],
+        "treefmt-nix": [
+          "treefmt-nix"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797450664,
+        "narHash": "sha256-18P9x1J2PA1BxJQqev85JCMIMR/sVBAuV4lXW/bOsDM=",
+        "owner": "actionable-work",
+        "repo": "bloomery",
+        "rev": "5757dc440431aaec497c965d2349971dbdcf365d",
+        "type": "github"
+      },
+      "original": {
+        "owner": "actionable-work",
+        "repo": "bloomery",
+        "type": "github"
+      }
+    },
     "bun2nix": {
       "inputs": {
         "flake-parts": [
@@ -741,6 +767,7 @@
       "inputs": {
         "agenix": "agenix",
         "agenix-rekey": "agenix-rekey",
+        "bloomery": "bloomery",
         "determinate": "determinate",
         "devshell": "devshell_2",
         "disko": "disko",

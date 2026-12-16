@@ -42,6 +42,7 @@
       ];
       packages = [
         agenixWrapped
+        inputs'.bloomery.packages.bloomery-wrapped
         inputs'.nixos-anywhere.packages.default
         pkgs.colmena
         pkgs.rage
