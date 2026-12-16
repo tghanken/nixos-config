@@ -5,18 +5,16 @@ on:
       - opened
       - edited
       - synchronize
+permissions:
+  pull-requests: read
 jobs:
   main:
     name: 🔦 Validate PR title
     runs-on: ubuntu-latest
     steps:
-      - name: 🎟 Get GitHub App token
-        uses: navikt/github-app-token-generator@b96ff604b2300989cd1105e3fad09199fca56681
-        id: get-token
-        with:
-          app-id: ${{ secrets.GH_APP_ID }}
-          private-key: ${{ secrets.GH_APP_PRIVATE_KEY }}
+      # The repository token can read its own pull requests, so no app token
+      # (and no Docker-built action) is needed.
       - name: 🔦 Check pull request title
-        uses: amannn/action-semantic-pull-request@v5
+        uses: amannn/action-semantic-pull-request@66e72920af32222769c386d81f89656ebcb6d6d5 # v6.1.4
         env:
-          GITHUB_TOKEN: ${{ steps.get-token.outputs.token }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
