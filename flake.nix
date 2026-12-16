@@ -15,6 +15,11 @@
     };
 
     # Flake utilities
+    billet = {
+      url = "github:actionable-work/billet";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.treefmt-nix.follows = "treefmt-nix";
+    };
     bloomery = {
       url = "github:actionable-work/bloomery";
       inputs.flake-parts.follows = "flake-parts";
@@ -101,6 +106,14 @@
         ./nix
       ];
     };
+    serviceChecks = {
+      pkgs,
+      packages,
+    }:
+      import ./nix/checks/billet.test.nix {
+        inherit inputs pkgs packages;
+        host = nixosConfig.nixosConfigurations.hercules.config;
+      };
   in
     # Bloomery wraps the flake for `bloomery check` (spec validation, code
     # health gates, check catalog). Only checks merge automatically.
@@ -108,6 +121,7 @@
       inherit (inputs) nixpkgs;
       root = ./.;
       systems = ["x86_64-linux"];
+      billets = args: (serviceChecks args).billets;
       extraOutputs = {
         eachSystem,
         perSystemWorkspace,
@@ -115,6 +129,15 @@
       }:
         nixosConfig
         // {
+          checks = eachSystem (system:
+            nixosConfig.checks.${system}
+            // {
+              billet-units =
+                (serviceChecks {
+                  pkgs = inputs.nixpkgs.legacyPackages.${system};
+                  packages = perSystemWorkspace.${system}.packages;
+                }).check;
+            });
           packages = eachSystem (system:
             nixosConfig.packages.${system}
             // {inherit (perSystemWorkspace.${system}.packages) github-runner-health;});

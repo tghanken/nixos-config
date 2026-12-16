@@ -41,7 +41,7 @@ in {
   };
 
   config = mkIf cfg.enable {
-    services.restic.rest-server = {
+    services.restic.server = {
       enable = true;
       inherit (cfg) listenAddress;
       inherit (cfg) dataDir;
