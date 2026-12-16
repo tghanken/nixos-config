@@ -24,6 +24,11 @@ runner uses it today, since all CI only runs Nix). Containers **do not** run the
 socket would replace the host socket and break Nix for the whole machine.
 Isolation is for **tokens / runner state**, not for build sandboxing.
 
+With `shareNixStore` enabled, the container and runner use the host's
+`nix.package` (Determinate Nix on hercules). Evaluation happens in the client,
+so a dev shell that puts another `nix` first on `PATH` can change the thunk
+counts reported by `NIX_SHOW_STATS`.
+
 ## Authentication: what to use
 
 The nixpkgs `services.github-runners` module accepts a file containing either:
