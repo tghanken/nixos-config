@@ -1,171 +1,329 @@
+# Local model serving with Gufo (https://github.com/gufo-org/gufo), for AMD Strix Halo hosts.
+#
+# Gufo serves one model per process. llama-swap (the nixpkgs module) puts them all behind one
+# OpenAI-compatible address, starts each `gufo serve` on demand and routes requests by their
+# `model` field. Groups decide what may be loaded together; see `groups` below. Gufo's model-sync
+# module installs the files its extensions pin (revision, size and SHA-256) into `directory`.
 {
   config,
+  inputs,
   lib,
   pkgs,
   ...
 }: let
   cfg = config.services.localModels;
-  modelFile = lib.types.submodule {
+  system = pkgs.stdenv.hostPlatform.system;
+  user = config.services.gufo-model-sync.user;
+  group = config.services.gufo-model-sync.group;
+  home = config.users.users.${user}.home;
+
+  groupType = lib.types.submodule {
     options = {
-      file = lib.mkOption {
-        # Path segments start with an alphanumeric, so "." and ".." cannot appear.
-        type = lib.types.strMatching "([A-Za-z0-9][A-Za-z0-9._+-]*/)*[A-Za-z0-9][A-Za-z0-9._+-]*[.]gguf";
-        description = "GGUF path in the Hugging Face repository.";
+      swap = lib.mkOption {
+        type = lib.types.bool;
+        description = "Only one member loaded at a time: loading one unloads the others.";
       };
-      sha256 = lib.mkOption {
-        type = lib.types.strMatching "[a-f0-9]{64}";
-        description = "Hexadecimal SHA-256 of the GGUF file.";
+      exclusive = lib.mkOption {
+        type = lib.types.bool;
+        description = "Loading a member unloads the models of every other group that isn't persistent.";
+      };
+      persistent = lib.mkOption {
+        type = lib.types.bool;
+        description = "Other groups never unload this group's models.";
+      };
+      description = lib.mkOption {
+        type = lib.types.str;
+        default = "";
+        description = "What the group is for.";
       };
     };
   };
-  modelPath = model: artifact: "${cfg.directory}/llama-cpp/${model.repository}/${model.revision}/${artifact.file}";
-  fetch = model: artifact:
-    lib.escapeShellArgs [
-      "https://huggingface.co/${model.repository}/resolve/${model.revision}/${artifact.file}"
-      artifact.sha256
-      "${cfg.directory}/${model.repository}/${artifact.file}"
-      (modelPath model artifact)
-    ];
+
+  modelType = lib.types.submodule ({name, ...}: {
+    options = {
+      model = lib.mkOption {
+        type = lib.types.str;
+        example = "qwen4-35b-a3b-q4";
+        description = "Gufo model ID (`gufo model list`), installed by model sync and served under the attribute name.";
+      };
+      modality = lib.mkOption {
+        type = lib.types.enum ["llm" "embedding" "rerank"];
+        default = "llm";
+        description = "`gufo serve` subcommand.";
+      };
+      group = lib.mkOption {
+        type = lib.types.str;
+        description = "Entry of `services.localModels.groups` the model belongs to.";
+      };
+      preload = lib.mkOption {
+        type = lib.types.bool;
+        default = false;
+        description = "Load when llama-swap starts rather than on the first request.";
+      };
+      ttl = lib.mkOption {
+        type = lib.types.ints.unsigned;
+        default = 0;
+        description = "Seconds idle before llama-swap unloads the model; 0 keeps it loaded.";
+      };
+      concurrencyLimit = lib.mkOption {
+        type = lib.types.nullOr lib.types.ints.positive;
+        default = null;
+        description = ''
+          Requests llama-swap passes to the model at once; more get 429 at once. Null keeps
+          llama-swap's default of 10. Set it above the model's sessions plus queue so Gufo queues.
+        '';
+      };
+      listed = lib.mkOption {
+        type = lib.types.bool;
+        default = true;
+        description = "Whether /v1/models lists it. Unlisted models still answer requests that name them.";
+      };
+      diskCacheBytes = lib.mkOption {
+        type = lib.types.nullOr lib.types.ints.positive;
+        default = null;
+        example = 17179869184;
+        description = ''
+          Size cap of a disk prompt cache (`--cache-disk`) in `cacheDirectory`/<name>, or null for
+          none. It keeps conversation checkpoints that no longer fit in RAM, and across restarts
+          and model swaps, at the cost of SSD writes.
+        '';
+      };
+      options = lib.mkOption {
+        type = lib.types.attrsOf lib.types.anything;
+        default = {};
+        example = {
+          sessions = 2;
+          speculative = "mtp";
+        };
+        description = ''
+          Further arguments for Gufo's `lib.mkGufoServe` (camelCase CLI options, such as
+          `sessions`, `context` or `dflashModel`). It checks them against the package's
+          extension metadata at evaluation time.
+        '';
+      };
+      command = lib.mkOption {
+        type = lib.types.str;
+        readOnly = true;
+        description = "The `gufo serve` command line llama-swap runs.";
+        default = inputs.gufo.lib.mkGufoServe ({
+            inherit system;
+            gufo = cfg.package;
+            inherit (config.services.localModels.models.${name}) modality model;
+            host = "127.0.0.1";
+            port = "\${PORT}"; # a llama-swap macro, passed through unquoted
+            servedModelName = name;
+          }
+          // lib.optionalAttrs (config.services.localModels.models.${name}.diskCacheBytes != null) {
+            cacheDisk = "${cfg.cacheDirectory}/${name}";
+            cacheDiskBytes = config.services.localModels.models.${name}.diskCacheBytes;
+          }
+          // config.services.localModels.models.${name}.options);
+      };
+    };
+  });
+
+  members = groupName: lib.attrNames (lib.filterAttrs (_: m: m.group == groupName) cfg.models);
 in {
+  imports = [inputs.gufo.nixosModules.model-sync];
+
   options.services.localModels = {
+    package = lib.mkOption {
+      type = lib.types.package;
+      default = inputs.gufo.packages.${system}.release;
+      description = "Gufo package: the release build with the official extensions.";
+    };
+
     directory = lib.mkOption {
-      type = lib.types.path;
-      default = "/data/models";
-      description = "Mounted model dataset for downloaded weights and existing GGUF files.";
+      type = lib.types.str;
+      default = "/data/models/gufo";
+      description = "Gufo model store (GUFO_MODELS_DIR), on the unsnapshotted models dataset.";
+    };
+
+    cacheDirectory = lib.mkOption {
+      type = lib.types.str;
+      default = "/data/models/gufo-cache";
+      description = ''
+        Parent of the per-model disk prompt caches (see `models.<name>.diskCacheBytes`). Kept out
+        of `directory` so model sync never sees it; same unsnapshotted dataset.
+      '';
+    };
+
+    listenAddress = lib.mkOption {
+      type = lib.types.str;
+      default = "127.0.0.1";
+      description = "llama-swap's bind address. Neither it nor Gufo authenticates, so keep it on loopback.";
+    };
+
+    port = lib.mkOption {
+      type = lib.types.port;
+      default = 8080;
+      description = "llama-swap's port: the one address for every model.";
+    };
+
+    groups = lib.mkOption {
+      type = lib.types.attrsOf groupType;
+      description = ''
+        llama-swap groups. The defaults cover the usual split on a single-GPU machine:
+
+        - `resident`: small helpers (embeddings, reranking) that stay loaded beside anything.
+        - `chat`: large generation models that take turns. Loading one unloads the other chat
+          models and every non-persistent group, so a second model that needs most of the
+          machine can join and swap with the first on demand.
+      '';
+      default = {
+        resident = {
+          swap = false;
+          exclusive = false;
+          persistent = true;
+          description = "Small models that stay loaded beside any other.";
+        };
+        chat = {
+          swap = true;
+          exclusive = true;
+          persistent = false;
+          description = "Large generation models: one at a time.";
+        };
+      };
     };
 
     models = lib.mkOption {
+      type = lib.types.attrsOf modelType;
       default = {};
-      description = "Pinned GGUF models to serve. Each attribute name is its API model ID.";
-      type = lib.types.attrsOf (lib.types.submodule {
-        options = {
-          repository = lib.mkOption {
-            type = lib.types.strMatching "[A-Za-z0-9_-][A-Za-z0-9._-]*/[A-Za-z0-9_-][A-Za-z0-9._-]*";
-            description = "Hugging Face repository containing the GGUF files.";
-          };
-          revision = lib.mkOption {
-            type = lib.types.strMatching "[a-f0-9]{40}";
-            description = "Hugging Face commit ID.";
-          };
-          weights = lib.mkOption {
-            type = lib.types.either modelFile (lib.types.nonEmptyListOf modelFile);
-            description = ''
-              GGUF model weights: one file, or every shard of a split model in order.
-              llama.cpp is given the first shard and finds the others beside it.
-            '';
-          };
-          projector = lib.mkOption {
-            type = lib.types.nullOr modelFile;
-            default = null;
-            description = "Optional GGUF projector for image input.";
-          };
-          preset = lib.mkOption {
-            type = lib.types.attrsOf (lib.types.oneOf [lib.types.str lib.types.int lib.types.bool]);
-            default = {};
-            description = "llama-server options for the model's router preset.";
-          };
-        };
-      });
+      description = "Models by API ID (the `model` field clients send).";
     };
 
     codingModel = lib.mkOption {
       type = lib.types.nullOr lib.types.str;
       default = null;
       example = "qwen4-35b-a3b";
-      description = "Model ID from `models` to use as Zed's default agent model.";
+      description = "Entry of `models` that Zed and pi use by default.";
+    };
+
+    endpoint = lib.mkOption {
+      type = lib.types.str;
+      readOnly = true;
+      default = "http://${cfg.listenAddress}:${toString cfg.port}";
+      description = "Base URL of llama-swap, without /v1.";
     };
   };
 
-  config = lib.mkMerge [
-    {
-      assertions = [
+  config = lib.mkIf (cfg.models != {}) {
+    assertions =
+      [
         {
-          assertion = cfg.codingModel == null || cfg.models ? ${cfg.codingModel};
-          message = "services.localModels.codingModel is \"${toString cfg.codingModel}\", which is not in services.localModels.models.";
+          assertion = cfg.codingModel == null || (cfg.models ? ${cfg.codingModel} && cfg.models.${cfg.codingModel}.modality == "llm");
+          message = "services.localModels.codingModel is \"${toString cfg.codingModel}\", which is not an llm entry of services.localModels.models.";
         }
-      ];
-    }
-    (lib.mkIf (cfg.models != {}) {
-      home-manager.users.${config.services.impermanence.user}.programs.zed-editor.userSettings = lib.mkIf (cfg.codingModel != null) {
-        language_models."llama.cpp".api_url = "http://${config.services.llama-cpp.settings.host}:${toString config.services.llama-cpp.settings.port}";
-        agent.default_model = {
-          provider = "llama.cpp";
-          model = cfg.codingModel;
-          enable_thinking = true;
-        };
-      };
+      ]
+      ++ lib.mapAttrsToList (name: m: {
+        assertion = cfg.groups ? ${m.group};
+        message = "services.localModels.models.${name}.group is \"${m.group}\", which is not in services.localModels.groups.";
+      })
+      cfg.models
+      ++ lib.mapAttrsToList (name: g: {
+        assertion = !g.swap || lib.length (lib.filter (m: cfg.models.${m}.preload) (members name)) <= 1;
+        message = "services.localModels.groups.${name} swaps its members, so at most one of them can be preloaded.";
+      })
+      cfg.groups;
 
-      services.llama-cpp = {
-        enable = true;
-        # The module no longer renders presets from an attribute set; it takes an INI file.
-        settings.models-preset = pkgs.writeText "llama-models.ini" (lib.generators.toINI {} (lib.mapAttrs (_: model:
-          model.preset
-          // {model = modelPath model (lib.head (lib.toList model.weights));}
-          // lib.optionalAttrs (model.projector != null) {mmproj = modelPath model model.projector;})
-        cfg.models));
-      };
+    services.gufo-model-sync = {
+      enable = true;
+      inherit (cfg) package directory;
+      models = lib.unique (lib.mapAttrsToList (_: m: m.model) cfg.models);
+    };
 
-      systemd.services.llama-cpp = {
-        requires = ["llama-cpp-models.service"];
-        after = ["llama-cpp-models.service"];
-        environment.XDG_CACHE_HOME = "/var/cache/llama-cpp";
-        serviceConfig.SupplementaryGroups = ["render"];
-      };
-
-      systemd.services.llama-cpp-models = {
-        description = "Download and verify declared llama.cpp models";
-        wants = ["network-online.target"];
-        after = ["network-online.target"];
-        unitConfig.RequiresMountsFor = [cfg.directory];
-        path = [pkgs.coreutils pkgs.curl];
-        serviceConfig = {
-          Type = "oneshot";
-          RemainAfterExit = true;
-          TimeoutStartSec = "30min";
-          User = config.services.impermanence.user;
-          UMask = "0022";
-        };
-        script = ''
-          set -euo pipefail
-
-          matches_checksum() {
-            local filename=$1 checksum=$2
-            [[ -f "$filename" ]] && printf '%s  %s\n' "$checksum" "$filename" | sha256sum --check --status
+    services.llama-swap = {
+      enable = true;
+      inherit (cfg) listenAddress port;
+      settings = {
+        # Seconds to wait for a model to report /ready; large models load from disk slowly.
+        healthCheckTimeout = 600;
+        startPort = 18100;
+        models = lib.mapAttrs (_: m:
+          {
+            cmd = m.command;
+            checkEndpoint = "/ready"; # Gufo answers 503 here until the model has loaded
+            inherit (m) ttl;
+            unlisted = !m.listed;
           }
-
-          fetch_model() (
-            local url=$1 checksum=$2 existing=$3 destination=$4
-            if matches_checksum "$destination" "$checksum"; then
-              return
-            fi
-
-            local directory scratch
-            directory=$(dirname -- "$destination")
-            mkdir -p -- "$directory"
-            scratch=$(mktemp -d "$directory/.download.XXXXXXXX")
-            trap 'rm -rf -- "$scratch"' EXIT
-
-            if matches_checksum "$existing" "$checksum"; then
-              ln -T -- "$existing" "$scratch/model.gguf" || cp --reflink=auto -- "$existing" "$scratch/model.gguf"
-            else
-              echo "Downloading $url"
-              curl --fail --silent --show-error --location --retry 5 --retry-all-errors --connect-timeout 15 \
-                --output "$scratch/model.gguf" "$url"
-            fi
-
-            if ! matches_checksum "$scratch/model.gguf" "$checksum"; then
-              echo "Checksum mismatch for $url" >&2
-              return 1
-            fi
-            mv -fT -- "$scratch/model.gguf" "$destination"
-          )
-
-          ${lib.concatMapStringsSep "\n" (model:
-            lib.concatMapStringsSep "\n" (artifact: "fetch_model ${fetch model artifact}")
-            (lib.toList model.weights ++ lib.optional (model.projector != null) model.projector))
-          (lib.attrValues cfg.models)}
-        '';
+          // lib.optionalAttrs (m.concurrencyLimit != null) {
+            inherit (m) concurrencyLimit;
+          })
+        cfg.models;
+        groups = lib.mapAttrs (name: g: {
+          inherit (g) swap exclusive persistent;
+          members = members name;
+        }) (lib.filterAttrs (name: _: members name != []) cfg.groups);
+        hooks.on_startup.preload = lib.attrNames (lib.filterAttrs (_: m: m.preload) cfg.models);
       };
-    })
-  ];
+    };
+
+    # Model sync writes files 0640 gufo:gufo; let the primary user read them.
+    users.users.${config.services.impermanence.user}.extraGroups = [group];
+
+    # The store sits on the models dataset, which belongs to the primary user. Create it for gufo,
+    # and hand it anything written there by hand (a manual `gufo model install`).
+    systemd.tmpfiles.rules = [
+      "d ${cfg.directory} 0750 ${user} ${group} -"
+      "Z ${cfg.directory} - ${user} ${group} -"
+      "d ${cfg.cacheDirectory} 0750 ${user} ${group} -"
+    ];
+
+    systemd.services.gufo-model-sync.unitConfig.RequiresMountsFor = [cfg.directory];
+
+    systemd.services.llama-swap = {
+      # Install missing or newly pinned files first. Gufo's sync unit otherwise runs only from its
+      # timer; starting llama-swap (at boot, or after a package change) pulls it in.
+      wants = ["gufo-model-sync.service"];
+      after = ["gufo-model-sync.service"];
+      unitConfig.RequiresMountsFor = [cfg.directory];
+      # Inherited by every `gufo serve` llama-swap starts.
+      environment = {
+        GUFO_MODELS_DIR = cfg.directory;
+        HOME = home;
+      };
+      serviceConfig = {
+        # Run as gufo, which owns the model store, instead of the module's dynamic user.
+        DynamicUser = lib.mkForce false;
+        User = user;
+        Group = group;
+        SupplementaryGroups = ["render" "video"];
+        StateDirectory = "gufo";
+        StateDirectoryMode = "0750";
+        # Gufo's install guide: unlimited locked memory, or GPU work can stall for seconds while
+        # the kernel compacts memory.
+        LimitMEMLOCK = "infinity";
+        # The module mounts the file system read-only (ProtectSystem=strict); the disk caches write.
+        ReadWritePaths = [cfg.cacheDirectory];
+        # Gufo exits on a stalled GPU (--stall-timeout-ms); llama-swap starts it again on the next
+        # request. Give model loads and unloads time to finish on stop.
+        TimeoutStopSec = 60;
+      };
+    };
+
+    home-manager.users.${config.services.impermanence.user}.programs.zed-editor.userSettings = lib.mkIf (cfg.codingModel != null) (let
+      m = cfg.models.${cfg.codingModel};
+    in {
+      # Zed's llama.cpp provider, with discovery off: discovery needs llama.cpp's router API.
+      language_models."llama.cpp" = {
+        api_url = cfg.endpoint;
+        auto_discover = false;
+        available_models = [
+          {
+            name = cfg.codingModel;
+            display_name = "${cfg.codingModel} (gufo)";
+            max_tokens = m.options.context or 262144;
+            supports_tools = true;
+            supports_images = true;
+            supports_thinking = true;
+          }
+        ];
+      };
+      agent.default_model = {
+        provider = "llama.cpp";
+        model = cfg.codingModel;
+        enable_thinking = true;
+      };
+    });
+  };
 }
