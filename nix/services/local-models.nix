@@ -148,15 +148,10 @@ in {
       '';
     };
 
-    bridge = lib.mkOption {
-      type = lib.types.nullOr (lib.types.submodule {
-        options = {
-          interface = lib.mkOption {type = lib.types.str;};
-          address = lib.mkOption {type = lib.types.str;};
-        };
-      });
-      default = null;
-      description = "Also proxy llama-swap on this bridge interface and IPv4 address.";
+    bridges = lib.mkOption {
+      type = lib.types.attrsOf lib.types.str;
+      default = {};
+      description = "Bridge interfaces mapped to their IPv4 proxy addresses.";
     };
 
     listenAddress = lib.mkOption {
@@ -244,28 +239,21 @@ in {
     };
 
     # Bind to the device too, even when another interface is trusted by the firewall.
-    networking.firewall.interfaces = lib.mkIf (cfg.bridge != null) {
-      ${cfg.bridge.interface}.allowedTCPPorts = [cfg.port];
-    };
-    systemd.sockets.local-models-bridge = lib.mkIf (cfg.bridge != null) {
-      # The bridge appears after sockets.target during network setup.
-      wantedBy = ["multi-user.target"];
-      unitConfig.DefaultDependencies = false;
-      before = ["shutdown.target"];
-      conflicts = ["shutdown.target"];
-      socketConfig = {
-        ListenStream = "${cfg.bridge.address}:${toString cfg.port}";
-        BindToDevice = cfg.bridge.interface;
-        FreeBind = true;
-      };
-    };
-    systemd.services.local-models-bridge = lib.mkIf (cfg.bridge != null) {
-      serviceConfig = {
-        DynamicUser = true;
-        ExecStart = "${config.systemd.package}/lib/systemd/systemd-socket-proxyd ${cfg.listenAddress}:${toString cfg.port}";
-      };
-    };
-
+    networking.firewall.interfaces = lib.mapAttrs (_: _: {allowedTCPPorts = [cfg.port];}) cfg.bridges;
+    systemd.sockets = lib.mapAttrs' (interface: address:
+      lib.nameValuePair "local-models-${interface}" {
+        # The bridge appears after sockets.target during network setup.
+        wantedBy = ["multi-user.target"];
+        unitConfig.DefaultDependencies = false;
+        before = ["shutdown.target"];
+        conflicts = ["shutdown.target"];
+        socketConfig = {
+          ListenStream = "${address}:${toString cfg.port}";
+          BindToDevice = interface;
+          FreeBind = true;
+        };
+      })
+    cfg.bridges;
     services.llama-swap = {
       enable = true;
       inherit (cfg) listenAddress port;
@@ -303,37 +291,48 @@ in {
       "d ${cfg.cacheDirectory} 0750 ${user} ${group} -"
     ];
 
-    systemd.services.gufo-model-sync.unitConfig.RequiresMountsFor = [cfg.directory];
+    systemd.services =
+      lib.mapAttrs' (interface: _:
+        lib.nameValuePair "local-models-${interface}" {
+          serviceConfig = {
+            DynamicUser = true;
+            ExecStart = "${config.systemd.package}/lib/systemd/systemd-socket-proxyd ${cfg.listenAddress}:${toString cfg.port}";
+          };
+        })
+      cfg.bridges
+      // {
+        gufo-model-sync.unitConfig.RequiresMountsFor = [cfg.directory];
 
-    systemd.services.llama-swap = {
-      # Install missing or newly pinned files first. Gufo's sync unit otherwise runs only from its
-      # timer; starting llama-swap (at boot, or after a package change) pulls it in.
-      wants = ["gufo-model-sync.service"];
-      after = ["gufo-model-sync.service"];
-      unitConfig.RequiresMountsFor = [cfg.directory];
-      # Inherited by every `gufo serve` llama-swap starts.
-      environment = {
-        GUFO_MODELS_DIR = cfg.directory;
-        HOME = home;
+        llama-swap = {
+          # Install missing or newly pinned files first. Gufo's sync unit otherwise runs only from its
+          # timer; starting llama-swap (at boot, or after a package change) pulls it in.
+          wants = ["gufo-model-sync.service"];
+          after = ["gufo-model-sync.service"];
+          unitConfig.RequiresMountsFor = [cfg.directory];
+          # Inherited by every `gufo serve` llama-swap starts.
+          environment = {
+            GUFO_MODELS_DIR = cfg.directory;
+            HOME = home;
+          };
+          serviceConfig = {
+            # Run as gufo, which owns the model store, instead of the module's dynamic user.
+            DynamicUser = lib.mkForce false;
+            User = user;
+            Group = group;
+            SupplementaryGroups = ["render" "video"];
+            StateDirectory = "gufo";
+            StateDirectoryMode = "0750";
+            # Gufo's install guide: unlimited locked memory, or GPU work can stall for seconds while
+            # the kernel compacts memory.
+            LimitMEMLOCK = "infinity";
+            # The module mounts the file system read-only (ProtectSystem=strict); the disk caches write.
+            ReadWritePaths = [cfg.cacheDirectory];
+            # Gufo exits on a stalled GPU (--stall-timeout-ms); llama-swap starts it again on the next
+            # request. Give model loads and unloads time to finish on stop.
+            TimeoutStopSec = 60;
+          };
+        };
       };
-      serviceConfig = {
-        # Run as gufo, which owns the model store, instead of the module's dynamic user.
-        DynamicUser = lib.mkForce false;
-        User = user;
-        Group = group;
-        SupplementaryGroups = ["render" "video"];
-        StateDirectory = "gufo";
-        StateDirectoryMode = "0750";
-        # Gufo's install guide: unlimited locked memory, or GPU work can stall for seconds while
-        # the kernel compacts memory.
-        LimitMEMLOCK = "infinity";
-        # The module mounts the file system read-only (ProtectSystem=strict); the disk caches write.
-        ReadWritePaths = [cfg.cacheDirectory];
-        # Gufo exits on a stalled GPU (--stall-timeout-ms); llama-swap starts it again on the next
-        # request. Give model loads and unloads time to finish on stop.
-        TimeoutStopSec = 60;
-      };
-    };
 
     home-manager.users.${config.services.impermanence.user}.programs.zed-editor.userSettings = lib.mkIf (cfg.codingModel != null) (let
       m = cfg.models.${cfg.codingModel};

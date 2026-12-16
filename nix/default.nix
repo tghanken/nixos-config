@@ -23,7 +23,7 @@
       backup = ./features/backup.nix;
       development = ./features/development.nix;
       gaming = ./features/gaming.nix;
-      labVm = ./features/lab-vm.nix;
+      vms = ./features/lab-vm.nix;
       sync = ./features/sync.nix;
     };
     users = {

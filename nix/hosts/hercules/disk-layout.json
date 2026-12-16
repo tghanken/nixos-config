@@ -484,6 +484,21 @@
           "preUnmountHook": "",
           "size": "128G",
           "type": "zfs_volume"
+        },
+        "vm/web": {
+          "content": null,
+          "extraArgs": [],
+          "mountOptions": ["defaults"],
+          "name": "vm/web",
+          "options": { "volmode": "dev" },
+          "postCreateHook": "",
+          "postMountHook": "",
+          "postUnmountHook": "",
+          "preCreateHook": "",
+          "preMountHook": "",
+          "preUnmountHook": "",
+          "size": "16G",
+          "type": "zfs_volume"
         }
       },
       "mode": {

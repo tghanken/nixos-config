@@ -33,7 +33,25 @@
   # Desktop monitors: default to unpinned / auto-detect at native 100% scale
   display.monitors = [];
 
-  features.labVm.uplink = "enp191s0";
+  features.vmUplink = "enp191s0";
+  features.vms = {
+    lab = {
+      enable = true;
+      subnet = 0;
+      vcpu = 8;
+      memMiB = 16384;
+      systemDiskGiB = 64;
+      workDiskGiB = 128;
+      allowModelProxy = true;
+    };
+    web = {
+      enable = true;
+      subnet = 1;
+      vcpu = 1;
+      memMiB = 512;
+      systemDiskGiB = 16;
+    };
+  };
 
   # Game saves persisted and backed up (registry in nix/features/gaming.nix)
   features.gaming.saves = [
