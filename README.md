@@ -24,7 +24,7 @@ The repository includes a [justfile](file:///home/tghanken/Repos/os/nixos-config
 | Task                 | Command                                  | Alias            | Description                                                                          |
 | :------------------- | :--------------------------------------- | :--------------- | :----------------------------------------------------------------------------------- |
 | **Format**           | `nix fmt`                                | —                | Format all files using DAG-ordered treefmt (Alejandra, Shfmt, Taplo, Yamlfmt, Oxfmt) |
-| **Validate**         | `nix flake check`                        | —                | Run all CI checks, disk layout contracts, and package builds                         |
+| **Validate**         | `nix flake check -L path:.`              | —                | Run all CI checks, disk layout contracts, and package builds                         |
 | **Update Layouts**   | `just update-disk-layouts`               | `just udl`       | Regenerate checked-in `disk-layout.json` contracts across all hosts                  |
 | **Deploy Fleet**     | `just deploy [target]`                   | —                | Deploy changes to servers (or a target host/tag) via Colmena                         |
 | **Deploy All**       | `just deploy-all`                        | —                | Apply closures to all reachable fleet nodes                                          |
@@ -162,7 +162,7 @@ Run:
 
 ```bash
 nix fmt            # Formats all repository files
-nix flake check    # Validates flake checks, derivations, and layout contracts
+nix flake check -L path:.  # On x86_64-linux, this builds every host toplevel and all other checks
 ```
 
 ### Secrets Management (`agenix-rekey`)

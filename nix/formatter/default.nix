@@ -102,6 +102,8 @@
     orderedFormatters);
   in {
     treefmt = {
+      # path:. includes workspace metadata that breaks Git in the build sandbox.
+      projectRoot = lib.cleanSource self;
       projectRootFile = "flake.nix";
 
       programs = lib.filterAttrs (_: f: !(isCustomFormatter f)) prioritizedFormatters;
@@ -112,6 +114,6 @@
       };
     };
 
-    checks.treefmt-check = config.treefmt.build.check self;
+    checks.treefmt-check = config.checks.treefmt;
   };
 }
