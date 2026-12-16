@@ -361,7 +361,10 @@ top @ {
       # With nix.enable=false, NixOS does not write /etc/nix/nix.conf, so the
       # client CLI would lack experimental-features unless we set NIX_CONFIG.
       nix.enable = !cfg.shareNixStore;
-      environment.systemPackages = optionals cfg.shareNixStore [pkgs.nix];
+      # The runner puts nix.package before extraPackages on PATH. Evaluation
+      # happens in that client, even when the daemon is shared.
+      nix.package = mkIf cfg.shareNixStore top.config.nix.package;
+      environment.systemPackages = optionals cfg.shareNixStore [top.config.nix.package];
       environment.variables = optionalAttrs cfg.shareNixStore {
         NIX_REMOTE = "daemon";
         NIX_CONFIG = "experimental-features = nix-command flakes";
