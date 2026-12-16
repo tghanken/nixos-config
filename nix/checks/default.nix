@@ -3,8 +3,6 @@
   lib,
   ...
 }: {
-  imports = [./github-runner-health.test.nix];
-
   perSystem = {
     system,
     config,

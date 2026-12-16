@@ -11,7 +11,7 @@ description: |
 
 # Runner Health
 
-A systemd timer runs `github-runner-health` per owner container. The script
+A systemd timer runs `github-runner-health` per owner container. The Rust binary
 reads unit state with `systemctl show` inside the container's leader
 namespace and decides between healthy, listening, starting, unhealthy and
 suppressed outcomes, with a restart cooldown.

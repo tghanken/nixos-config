@@ -71,11 +71,7 @@ top @ {
       nameValuePair "${container}-health" (makeUnit container units))
     owners);
 
-  healthCheck = import ./github-runner-health.nix {
-    inherit pkgs;
-    inherit (health) windowSec;
-    inherit (health) cooldownSec;
-  };
+  healthCheck = inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.github-runner-health;
 
   hostDockerGid = config.users.groups.docker.gid or null;
   hostName = config.networking.hostName;
@@ -362,10 +358,15 @@ in {
       });
       systemd.services = healthUnits (container: units: {
         description = "Check runner health in ${container}";
+        path = [pkgs.systemd pkgs.util-linux];
+        environment = {
+          WINDOW_SEC = toString health.windowSec;
+          COOLDOWN_SEC = toString health.cooldownSec;
+        };
         serviceConfig = {
           Type = "oneshot";
           StateDirectory = "${container}-health";
-          ExecStart = "${lib.getExe healthCheck} ${container} ${lib.concatStringsSep " " units}";
+          ExecStart = "${healthCheck}/bin/github-runner-health ${container} ${lib.concatStringsSep " " units}";
         };
       });
     })
