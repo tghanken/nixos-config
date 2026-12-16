@@ -4,148 +4,214 @@
   pkgs,
   ...
 }: let
-  inherit (config.features.labVm) uplink;
+  inherit (lib) mkOption types;
+  uplink = config.features.vmUplink;
+  enabled = lib.filterAttrs (_: vm: vm.enable) config.features.vms;
+  vms = lib.mapAttrs (name: vm:
+    vm
+    // {
+      host = "10.77.${toString vm.subnet}.1";
+      guest = "10.77.${toString vm.subnet}.2";
+      disks =
+        {${name} = vm.systemDiskGiB;}
+        // lib.optionalAttrs (vm.workDiskGiB != null) {
+          "${name}-work" = vm.workDiskGiB;
+        };
+    })
+  enabled;
+  subnets = lib.mapAttrsToList (_: vm: vm.subnet) vms;
   proxyPort = toString config.services.localModels.port;
-  volume = size: {
-    type = "zfs_volume";
-    inherit size;
-    options.volmode = "dev";
-  };
 
   # Independent hooks run before Docker, Tailscale and the iptables filter.
   # Replace the rules atomically and leave them in place across unit stops.
-  rules = pkgs.writeText "lab.nft" ''
-    table inet lab
-    flush table inet lab
-    table inet lab {
-      chain input {
-        type filter hook input priority -10; policy accept;
-        iifname "br-lab" ip saddr 10.77.0.2 ip daddr 10.77.0.1 tcp dport ${proxyPort} accept
-        iifname "br-lab" ip saddr 10.77.0.2 tcp sport 22 ct state established accept
-        iifname "br-lab" drop
+  rules = name: vm:
+    pkgs.writeText "${name}.nft" ''
+      table inet vm_${name}
+      flush table inet vm_${name}
+      table inet vm_${name} {
+        chain input {
+          type filter hook input priority -10; policy accept;
+          ${lib.optionalString vm.allowModelProxy ''iifname "br-${name}" ip saddr ${vm.guest} ip daddr ${vm.host} tcp dport ${proxyPort} accept''}
+          iifname "br-${name}" ip saddr ${vm.guest} tcp sport 22 ct state established accept
+          iifname "br-${name}" drop
+        }
+        chain forward {
+          type filter hook forward priority -10; policy accept;
+          oifname "br-${name}" iifname "${uplink}" ip daddr ${vm.guest} ct state established,related accept
+          oifname "br-${name}" drop
+          iifname "br-${name}" ip daddr { 0.0.0.0/8, 10.0.0.0/8, 100.64.0.0/10, 127.0.0.0/8, 169.254.0.0/16, 172.16.0.0/12, 192.168.0.0/16, 198.18.0.0/15, 224.0.0.0/3 } drop
+          iifname "br-${name}" ip saddr ${vm.guest} oifname "${uplink}" accept
+          iifname "br-${name}" drop
+        }
+        chain output {
+          type filter hook output priority -10; policy accept;
+          ${lib.optionalString vm.allowModelProxy ''ip daddr ${vm.guest} tcp sport ${proxyPort} ct direction reply ct state established accept''}
+          ip daddr ${vm.guest} tcp dport 22 meta skuid { 0, "${config.services.impermanence.user}" } accept
+          ip daddr ${vm.guest} drop
+          oifname "br-${name}" drop
+        }
       }
-      chain forward {
-        type filter hook forward priority -10; policy accept;
-        oifname "br-lab" iifname "${uplink}" ip daddr 10.77.0.2 ct state established,related accept
-        oifname "br-lab" drop
-        iifname "br-lab" ip daddr { 0.0.0.0/8, 10.0.0.0/8, 100.64.0.0/10, 127.0.0.0/8, 169.254.0.0/16, 172.16.0.0/12, 192.168.0.0/16, 198.18.0.0/15, 224.0.0.0/3 } drop
-        iifname "br-lab" ip saddr 10.77.0.2 oifname "${uplink}" accept
-        iifname "br-lab" drop
-      }
-      chain output {
-        type filter hook output priority -10; policy accept;
-        ip daddr 10.77.0.2 tcp sport ${proxyPort} ct direction reply ct state established accept
-        ip daddr 10.77.0.2 tcp dport 22 meta skuid { 0, "${config.services.impermanence.user}" } accept
-        ip daddr 10.77.0.2 drop
-        oifname "br-lab" drop
-      }
-    }
-  '';
+    '';
 in {
-  options.features.labVm.uplink = lib.mkOption {
-    type = lib.types.strMatching "[a-zA-Z0-9_.-]+";
-    description = "Host network interface used for lab VM forwarding and NAT.";
+  options.features = {
+    vmUplink = mkOption {
+      type = types.strMatching "[a-zA-Z0-9_.-]+";
+      description = "Shared interface for VM forwarding and NAT.";
+    };
+    vms = mkOption {
+      default = {};
+      type = types.attrsOf (types.submodule {
+        options = {
+          enable = lib.mkEnableOption "persistent QEMU guest";
+          vcpu = mkOption {type = types.ints.positive;};
+          memMiB = mkOption {type = types.ints.positive;};
+          systemDiskGiB = mkOption {type = types.ints.positive;};
+          workDiskGiB = mkOption {
+            type = types.nullOr types.ints.positive;
+            default = null;
+          };
+          subnet = mkOption {
+            type = types.ints.u8;
+            description = "Third octet of 10.77.x.0/30 (host .1, guest .2).";
+          };
+          allowModelProxy = lib.mkEnableOption "access to the local model proxy";
+        };
+      });
+    };
   };
 
-  config = {
-    disko.devices.zpool.zroot.datasets = {
-      vm = {
-        type = "zfs_fs";
-        options = {
-          mountpoint = "none";
-          "com.sun:auto-snapshot" = "false";
+  config = lib.mkIf (vms != {}) {
+    assertions = [
+      {
+        assertion = lib.all (name: builtins.match "[a-z][a-z0-9_]{0,10}" name != null) (lib.attrNames vms);
+        message = "VM names must start with a lowercase letter and contain up to 11 lowercase letters, digits or underscores.";
+      }
+      {
+        assertion = lib.length subnets == lib.length (lib.unique subnets);
+        message = "Each enabled VM needs its own subnet.";
+      }
+    ];
+
+    disko.devices.zpool.zroot.datasets =
+      {
+        vm = {
+          type = "zfs_fs";
+          options = {
+            mountpoint = "none";
+            "com.sun:auto-snapshot" = "false";
+          };
         };
-      };
-      "vm/lab" = volume "64G";
-      "vm/lab-work" = volume "128G";
-    };
+      }
+      // lib.concatMapAttrs (_: vm:
+        lib.mapAttrs' (disk: size:
+          lib.nameValuePair "vm/${disk}" {
+            type = "zfs_volume";
+            size = "${toString size}G";
+            options.volmode = "dev";
+          })
+        vm.disks)
+      vms;
 
     networking = {
-      networkmanager.unmanaged = ["interface-name:br-lab" "interface-name:tap-lab"];
-      interfaces.tap-lab = {
-        virtual = true;
-        virtualType = "tap";
-        virtualOwner = "lab";
-        useDHCP = false;
-      };
-      bridges.br-lab.interfaces = ["tap-lab"];
-      interfaces.br-lab = {
-        useDHCP = false;
-        ipv4.addresses = [
-          {
-            address = "10.77.0.1";
-            prefixLength = 30;
-          }
-        ];
-      };
+      networkmanager.unmanaged = lib.concatMap (name: ["interface-name:br-${name}" "interface-name:tap-${name}"]) (lib.attrNames vms);
+      interfaces =
+        lib.concatMapAttrs (name: vm: {
+          "tap-${name}" = {
+            virtual = true;
+            virtualType = "tap";
+            virtualOwner = name;
+            useDHCP = false;
+          };
+          "br-${name}" = {
+            useDHCP = false;
+            ipv4.addresses = [
+              {
+                address = vm.host;
+                prefixLength = 30;
+              }
+            ];
+          };
+        })
+        vms;
+      bridges = lib.mapAttrs' (name: _: lib.nameValuePair "br-${name}" {interfaces = ["tap-${name}"];}) vms;
       nat = {
         enable = true;
         externalInterface = uplink;
-        internalInterfaces = ["br-lab"];
+        internalInterfaces = lib.mapAttrsToList (name: _: "br-${name}") vms;
       };
     };
 
-    users.groups.lab = {};
-    users.users.lab = {
-      isSystemUser = true;
-      group = "lab";
-      extraGroups = ["kvm"];
-    };
-    services.udev.extraRules = ''
-      SUBSYSTEM=="block", SYMLINK=="zvol/zroot/vm/lab", GROUP="lab", MODE="0660"
-      SUBSYSTEM=="block", SYMLINK=="zvol/zroot/vm/lab-work", GROUP="lab", MODE="0660"
-    '';
-    environment.persistence."/persist/host".directories = [
-      {
-        directory = "/var/lib/lab";
-        user = "lab";
-        group = "lab";
+    services.localModels.bridges =
+      lib.mapAttrs' (name: vm: lib.nameValuePair "br-${name}" vm.host)
+      (lib.filterAttrs (_: vm: vm.allowModelProxy) vms);
+    users.groups = lib.mapAttrs (_: _: {}) vms;
+    users.users =
+      lib.mapAttrs (name: _: {
+        isSystemUser = true;
+        group = name;
+        extraGroups = ["kvm"];
+      })
+      vms;
+    services.udev.extraRules = lib.concatStrings (lib.mapAttrsToList (name: vm:
+      lib.concatMapStrings (disk: ''
+        SUBSYSTEM=="block", SYMLINK=="zvol/zroot/vm/${disk}", GROUP="${name}", MODE="0660"
+      '') (lib.attrNames vm.disks))
+    vms);
+    environment.persistence."/persist/host".directories =
+      lib.mapAttrsToList (name: _: {
+        directory = "/var/lib/${name}";
+        user = name;
+        group = name;
         mode = "0700";
-      }
-    ];
+      })
+      vms;
     environment.systemPackages = [pkgs.nftables pkgs.socat];
 
-    systemd.services.lab = {
-      description = "Lab QEMU guest";
-      wantedBy = ["multi-user.target"];
-      requires = ["network-addresses-br-lab.service"];
-      after = ["network-addresses-br-lab.service" "zfs-import.target" "firewall.service"];
-      unitConfig = {
-        RequiresMountsFor = "/var/lib/lab";
-        ConditionPathExists = ["|/run/lab.iso" "|/var/lib/lab/OVMF_VARS.fd"];
-      };
-      serviceConfig = {
-        User = "lab";
-        RuntimeDirectory = "lab";
-        RuntimeDirectoryMode = "0700";
-        ExecStartPre = "+${pkgs.nftables}/bin/nft -f ${rules}";
-        Restart = "on-failure";
-        RestartSec = 10;
-        TimeoutStopSec = 90;
-        ExecStop = pkgs.writeShellScript "lab-poweroff" ''
-          echo system_powerdown | ${pkgs.socat}/bin/socat - UNIX-CONNECT:/run/lab/monitor
-          while kill -0 "$MAINPID" 2>/dev/null; do sleep 1; done
+    systemd.services =
+      lib.mapAttrs (name: vm: {
+        description = "QEMU guest ${name}";
+        wantedBy = ["multi-user.target"];
+        requires = ["network-addresses-br-${name}.service"];
+        after = ["network-addresses-br-${name}.service" "zfs-import.target" "firewall.service"];
+        unitConfig = {
+          RequiresMountsFor = "/var/lib/${name}";
+          ConditionPathExists = ["|/run/${name}.iso" "|/var/lib/${name}/OVMF_VARS.fd"];
+        };
+        serviceConfig = {
+          User = name;
+          RuntimeDirectory = name;
+          RuntimeDirectoryMode = "0700";
+          ExecStartPre = "+${pkgs.nftables}/bin/nft -f ${rules name vm}";
+          Restart = "on-failure";
+          RestartSec = 10;
+          TimeoutStopSec = 90;
+          ExecStop = pkgs.writeShellScript "${name}-poweroff" ''
+            echo system_powerdown | ${pkgs.socat}/bin/socat - UNIX-CONNECT:/run/${name}/monitor
+            while kill -0 "$MAINPID" 2>/dev/null; do sleep 1; done
+          '';
+        };
+        script = ''
+          vars=/var/lib/${name}/OVMF_VARS.fd
+          if ! test -e "$vars"; then
+            install -m600 ${pkgs.OVMF.variables} "$vars"
+          fi
+          memory=${toString vm.memMiB}
+          media=()
+          if test -f /run/${name}.iso; then
+            memory=${toString (lib.max 2048 vm.memMiB)}
+            media=(-cdrom /run/${name}.iso -boot once=d -S)
+          fi
+          exec ${pkgs.qemu_kvm}/bin/qemu-system-x86_64 \
+            -machine q35,accel=kvm -cpu host -smp ${toString vm.vcpu} -m "$memory" \
+            -drive if=pflash,format=raw,readonly=on,file=${pkgs.OVMF.firmware} \
+            -drive if=pflash,format=raw,file="$vars" \
+            -drive if=virtio,format=raw,cache=none,discard=unmap,file=/dev/zvol/zroot/vm/${name} \
+            ${lib.optionalString (vm.workDiskGiB != null) "-drive if=virtio,format=raw,cache=none,discard=unmap,file=/dev/zvol/zroot/vm/${name}-work"} \
+            -nic tap,ifname=tap-${name},script=no,downscript=no,model=virtio-net-pci \
+            -display none -vga none -serial unix:/run/${name}/serial,server=on,wait=off \
+            -monitor unix:/run/${name}/monitor,server=on,wait=off "''${media[@]}"
         '';
-      };
-      script = ''
-        vars=/var/lib/lab/OVMF_VARS.fd
-        if ! test -e "$vars"; then
-          install -m600 ${pkgs.OVMF.variables} "$vars"
-        fi
-        media=()
-        if test -f /run/lab.iso; then
-          media=(-cdrom /run/lab.iso -boot once=d -S)
-        fi
-        exec ${pkgs.qemu_kvm}/bin/qemu-system-x86_64 \
-          -machine q35,accel=kvm -cpu host -smp 8 -m 16G \
-          -drive if=pflash,format=raw,readonly=on,file=${pkgs.OVMF.firmware} \
-          -drive if=pflash,format=raw,file="$vars" \
-          -drive if=virtio,format=raw,cache=none,discard=unmap,file=/dev/zvol/zroot/vm/lab \
-          -drive if=virtio,format=raw,cache=none,discard=unmap,file=/dev/zvol/zroot/vm/lab-work \
-          -nic tap,ifname=tap-lab,script=no,downscript=no,model=virtio-net-pci \
-          -display none -vga none -serial unix:/run/lab/serial,server=on,wait=off \
-          -monitor unix:/run/lab/monitor,server=on,wait=off "''${media[@]}"
-      '';
-    };
+      })
+      vms;
   };
 }
