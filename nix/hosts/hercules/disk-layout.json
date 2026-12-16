@@ -441,6 +441,49 @@
           "preMountHook": "",
           "preUnmountHook": "",
           "type": "zfs_fs"
+        },
+        "vm": {
+          "mountOptions": ["defaults"],
+          "mountpoint": null,
+          "name": "vm",
+          "options": { "com.sun:auto-snapshot": "false", "mountpoint": "none" },
+          "postCreateHook": "",
+          "postMountHook": "",
+          "postUnmountHook": "",
+          "preCreateHook": "",
+          "preMountHook": "",
+          "preUnmountHook": "",
+          "type": "zfs_fs"
+        },
+        "vm/lab": {
+          "content": null,
+          "extraArgs": [],
+          "mountOptions": ["defaults"],
+          "name": "vm/lab",
+          "options": { "volmode": "dev" },
+          "postCreateHook": "",
+          "postMountHook": "",
+          "postUnmountHook": "",
+          "preCreateHook": "",
+          "preMountHook": "",
+          "preUnmountHook": "",
+          "size": "64G",
+          "type": "zfs_volume"
+        },
+        "vm/lab-work": {
+          "content": null,
+          "extraArgs": [],
+          "mountOptions": ["defaults"],
+          "name": "vm/lab-work",
+          "options": { "volmode": "dev" },
+          "postCreateHook": "",
+          "postMountHook": "",
+          "postUnmountHook": "",
+          "preCreateHook": "",
+          "preMountHook": "",
+          "preUnmountHook": "",
+          "size": "128G",
+          "type": "zfs_volume"
         }
       },
       "mode": {

@@ -148,6 +148,17 @@ in {
       '';
     };
 
+    bridge = lib.mkOption {
+      type = lib.types.nullOr (lib.types.submodule {
+        options = {
+          interface = lib.mkOption {type = lib.types.str;};
+          address = lib.mkOption {type = lib.types.str;};
+        };
+      });
+      default = null;
+      description = "Also proxy llama-swap on this bridge interface and IPv4 address.";
+    };
+
     listenAddress = lib.mkOption {
       type = lib.types.str;
       default = "127.0.0.1";
@@ -230,6 +241,29 @@ in {
       enable = true;
       inherit (cfg) package directory;
       models = lib.unique (lib.mapAttrsToList (_: m: m.model) cfg.models);
+    };
+
+    # Bind to the device too, even when another interface is trusted by the firewall.
+    networking.firewall.interfaces = lib.mkIf (cfg.bridge != null) {
+      ${cfg.bridge.interface}.allowedTCPPorts = [cfg.port];
+    };
+    systemd.sockets.local-models-bridge = lib.mkIf (cfg.bridge != null) {
+      # The bridge appears after sockets.target during network setup.
+      wantedBy = ["multi-user.target"];
+      unitConfig.DefaultDependencies = false;
+      before = ["shutdown.target"];
+      conflicts = ["shutdown.target"];
+      socketConfig = {
+        ListenStream = "${cfg.bridge.address}:${toString cfg.port}";
+        BindToDevice = cfg.bridge.interface;
+        FreeBind = true;
+      };
+    };
+    systemd.services.local-models-bridge = lib.mkIf (cfg.bridge != null) {
+      serviceConfig = {
+        DynamicUser = true;
+        ExecStart = "${config.systemd.package}/lib/systemd/systemd-socket-proxyd ${cfg.listenAddress}:${toString cfg.port}";
+      };
     };
 
     services.llama-swap = {
