@@ -66,12 +66,6 @@
     };
 
     # Nix Utilities
-    nix-fast-build = {
-      url = "github:Mic92/nix-fast-build";
-      inputs.flake-parts.follows = "flake-parts";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-
     llm-agents = {
       url = "github:numtide/llm-agents.nix";
       # Not following our nixpkgs: its own pin is what cache.numtide.com builds against,
