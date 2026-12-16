@@ -62,28 +62,46 @@ top @ {
   healthUnits = makeUnit:
     listToAttrs (map (owner: let
       container = containerNameForOwner owner;
-      count = builtins.length (expandRunners runnersByOwner.${owner});
+      units = map ({
+        runner,
+        index,
+      }: "github-runner-${runnerServiceName runner index}.service")
+      (expandRunners runnersByOwner.${owner});
     in
-      nameValuePair "${container}-health" (makeUnit container count))
+      nameValuePair "${container}-health" (makeUnit container units))
     owners);
 
   healthCheck = pkgs.writeShellApplication {
     name = "github-runner-health";
-    runtimeInputs = [pkgs.systemd pkgs.gawk pkgs.coreutils];
+    runtimeInputs = [pkgs.systemd pkgs.util-linux pkgs.gawk pkgs.coreutils];
     text = ''
       container=$1
-      expected=$2
+      shift
+      : "''${1:?expected runner units}"
       window=${toString health.windowSec}
       stamp="$STATE_DIRECTORY/last-restart"
 
       decide() {
-        local units
-        units=$(systemctl -M "$container" show 'github-runner-*.service' --all \
-          -p Id,ActiveState,ActiveEnterTimestampMonotonic,InactiveExitTimestampMonotonic,NRestarts,Result) || return 1
+        local leader units
+        # machined knows the leader even when systemctl -M cannot reach the bus.
+        if ! leader=$(machinectl show "$container" -p Leader --value) || [[ ! $leader =~ ^[1-9][0-9]*$ ]]; then
+          echo "suppressed - query failed - cannot determine container leader"
+          return
+        fi
+        if ! units=$(nsenter --target "$leader" --all -- systemctl show "$@" --all \
+          -p Id,LoadState,ActiveState,ActiveEnterTimestampMonotonic,InactiveExitTimestampMonotonic,NRestarts,Result); then
+          echo "suppressed - query failed - cannot read runner units"
+          return
+        fi
 
         # Both clocks are monotonic. NRestarts alone includes old and successful jobs.
-        awk -v expected="$expected" -v cutoff="$(( (BASH_MONOSECONDS - window) * 1000000 ))" '
-          BEGIN { RS = ""; FS = "\n"; allDown = 1 }
+        awk -v names="$*" -v cutoff="$(( (BASH_MONOSECONDS - window) * 1000000 ))" '
+          BEGIN {
+            RS = ""; FS = "\n"; allDown = 1
+            expected = split(names, ids, " ")
+            for (i in ids) wanted[ids[i]] = 1
+            split("Id LoadState ActiveState Result ActiveEnterTimestampMonotonic InactiveExitTimestampMonotonic NRestarts", fields, " ")
+          }
           {
             delete p
             for (i = 1; i <= NF; i++) {
@@ -91,14 +109,22 @@ top @ {
               p[pair[1]] = pair[2]
             }
             id = p["Id"]
-            if (!id || id in starts) invalid = 1
-            starts[id] = p["InactiveExitTimestampMonotonic"]
+            if (!id) reason = "missing field Id on unit #" NR
+            else if (!(id in wanted)) reason = "unexpected unit " id
+            else if (id in starts) reason = "duplicate unit " id
+            else {
+              for (i in fields) {
+                field = fields[i]
+                if (p[field] == "") reason = "missing field " field " on unit " id
+                else if (field ~ /Monotonic$|^NRestarts$/ && p[field] !~ /^[0-9]+$/)
+                  reason = "invalid field " field " on unit " id
+              }
+              if (!reason && p["LoadState"] != "loaded") reason = "unit " id " is " p["LoadState"]
+            }
             state = p["ActiveState"]
             entered = p["ActiveEnterTimestampMonotonic"]
-            started = starts[id]
+            starts[id] = started = p["InactiveExitTimestampMonotonic"]
             retries = p["NRestarts"]
-            if (!state || !p["Result"] || entered !~ /^[0-9]+$/ || started !~ /^[0-9]+$/ || retries !~ /^[0-9]+$/)
-              invalid = 1
             if (state == "active") {
               active = 1
               if (entered > 0 && entered <= cutoff) stable = 1
@@ -108,7 +134,8 @@ top @ {
             if (retries > 0 && started > 0 && started >= cutoff) recent = 1
           }
           END {
-            if (invalid || NR != expected) exit 1
+            if (NR != expected) { print "suppressed - unit count " NR " != expected " expected; exit }
+            if (reason) { print "suppressed - " reason; exit }
             if (stable || (!allDown && !recent)) print "healthy"
             else if (active) print "listening"
             else if (allDown && !failure) print "starting"
@@ -126,10 +153,7 @@ top @ {
       looping=0
       deadline=$((BASH_MONOSECONDS + window))
       while true; do
-        if ! sample=$(decide); then
-          echo "$container suppressed - incomplete runner information"
-          exit 1
-        fi
+        sample=$(decide "$@")
         {
           read -r decision
           while read -r id started; do
@@ -144,6 +168,10 @@ top @ {
           done
         } <<< "$sample"
         case "$decision" in
+          "suppressed - "*)
+            echo "<4>$container $decision" >&2
+            exit 0
+            ;;
           healthy) echo "$container healthy"; exit 0 ;;
           unhealthy) break ;;
           listening|starting)
@@ -154,6 +182,7 @@ top @ {
             fi
             sleep 10
             ;;
+          *) echo "Unexpected health decision: $decision" >&2; exit 2 ;;
         esac
       done
 
@@ -530,12 +559,12 @@ in {
           AccuracySec = "1s";
         };
       });
-      systemd.services = healthUnits (container: count: {
+      systemd.services = healthUnits (container: units: {
         description = "Check runner health in ${container}";
         serviceConfig = {
           Type = "oneshot";
           StateDirectory = "${container}-health";
-          ExecStart = "${lib.getExe healthCheck} ${container} ${toString count}";
+          ExecStart = "${lib.getExe healthCheck} ${container} ${lib.concatStringsSep " " units}";
         };
       });
     })
