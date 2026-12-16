@@ -58,6 +58,118 @@ top @ {
   owners = unique (map (r: r.owner) cfg.runners);
   runnersByOwner = groupBy (r: r.owner) cfg.runners;
 
+  health = cfg.healthCheck;
+  healthUnits = makeUnit:
+    listToAttrs (map (owner: let
+      container = containerNameForOwner owner;
+      count = builtins.length (expandRunners runnersByOwner.${owner});
+    in
+      nameValuePair "${container}-health" (makeUnit container count))
+    owners);
+
+  healthCheck = pkgs.writeShellApplication {
+    name = "github-runner-health";
+    runtimeInputs = [pkgs.systemd pkgs.gawk pkgs.coreutils];
+    text = ''
+      container=$1
+      expected=$2
+      window=${toString health.windowSec}
+      stamp="$STATE_DIRECTORY/last-restart"
+
+      decide() {
+        local units
+        units=$(systemctl -M "$container" show 'github-runner-*.service' --all \
+          -p Id,ActiveState,ActiveEnterTimestampMonotonic,InactiveExitTimestampMonotonic,NRestarts,Result) || return 1
+
+        # Both clocks are monotonic. NRestarts alone includes old and successful jobs.
+        awk -v expected="$expected" -v cutoff="$(( (BASH_MONOSECONDS - window) * 1000000 ))" '
+          BEGIN { RS = ""; FS = "\n"; allDown = 1 }
+          {
+            delete p
+            for (i = 1; i <= NF; i++) {
+              split($i, pair, "=")
+              p[pair[1]] = pair[2]
+            }
+            id = p["Id"]
+            if (!id || id in starts) invalid = 1
+            starts[id] = p["InactiveExitTimestampMonotonic"]
+            state = p["ActiveState"]
+            entered = p["ActiveEnterTimestampMonotonic"]
+            started = starts[id]
+            retries = p["NRestarts"]
+            if (!state || !p["Result"] || entered !~ /^[0-9]+$/ || started !~ /^[0-9]+$/ || retries !~ /^[0-9]+$/)
+              invalid = 1
+            if (state == "active") {
+              active = 1
+              if (entered > 0 && entered <= cutoff) stable = 1
+            }
+            if (state != "failed" && state != "activating") allDown = 0
+            if (state == "failed" || p["Result"] != "success") failure = 1
+            if (retries > 0 && started > 0 && started >= cutoff) recent = 1
+          }
+          END {
+            if (invalid || NR != expected) exit 1
+            if (stable || (!allDown && !recent)) print "healthy"
+            else if (active) print "listening"
+            else if (allDown && !failure) print "starting"
+            else print "unhealthy"
+            for (id in starts) print id, starts[id]
+          }
+        ' <<< "$units"
+      }
+
+      # A young listener can already be working. Wait for it to exit or mature.
+      # One new start per unit is normal after an ephemeral job. Count changes
+      # by unit ID, regardless of query order, and let any stable peer veto
+      # recovery through the final sample.
+      declare -A previous=() changes=()
+      looping=0
+      deadline=$((BASH_MONOSECONDS + window))
+      while true; do
+        if ! sample=$(decide); then
+          echo "$container suppressed - incomplete runner information"
+          exit 1
+        fi
+        {
+          read -r decision
+          while read -r id started; do
+            lastStart=''${previous[$id]:-0}
+            if (( started > lastStart )); then
+              if (( lastStart > 0 )); then
+                changes[$id]=$(( ''${changes[$id]:-0} + 1 ))
+                if (( changes[$id] >= 2 )); then looping=1; fi
+              fi
+              previous[$id]=$started
+            fi
+          done
+        } <<< "$sample"
+        case "$decision" in
+          healthy) echo "$container healthy"; exit 0 ;;
+          unhealthy) break ;;
+          listening|starting)
+            if (( BASH_MONOSECONDS >= deadline )); then
+              if [[ "$decision" == starting ]] || (( looping )); then break; fi
+              echo "$container suppressed - active listener"
+              exit 0
+            fi
+            sleep 10
+            ;;
+        esac
+      done
+
+      if [[ -e "$stamp" ]]; then
+        last=$(stat -c %Y "$stamp")
+        if (( EPOCHSECONDS - last < ${toString health.cooldownSec} )); then
+          echo "$container suppressed - restart cooldown"
+          exit 0
+        fi
+      fi
+      touch "$stamp"
+      echo "$container restarting - runner units unhealthy"
+      systemctl try-restart "container@$container.service"
+    '';
+  };
+
   hostDockerGid = config.users.groups.docker.gid or null;
   hostName = config.networking.hostName;
 
@@ -304,6 +416,29 @@ in {
       description = "Run GitHub Actions self-hosted runners in per-owner NixOS containers.";
     };
 
+    healthCheck = {
+      enable = mkOption {
+        type = types.bool;
+        default = true;
+        description = "Check runner health and restart unhealthy owner containers.";
+      };
+      intervalSec = mkOption {
+        type = types.ints.positive;
+        default = 600;
+        description = "Seconds between host health checks, before jitter.";
+      };
+      windowSec = mkOption {
+        type = types.ints.positive;
+        default = 300;
+        description = "Seconds of continuous activity required for stability and lookback for restarts.";
+      };
+      cooldownSec = mkOption {
+        type = types.ints.positive;
+        default = 3600;
+        description = "Minimum seconds between automatic restart attempts per container.";
+      };
+    };
+
     runners = mkOption {
       type = types.listOf runnerSubmodule;
       default = [];
@@ -383,6 +518,27 @@ in {
 
   config = mkIf cfg.enable (mkMerge [
     userModule
+
+    (mkIf health.enable {
+      systemd.timers = healthUnits (container: _: {
+        description = "Periodically check ${container}";
+        wantedBy = ["timers.target"];
+        timerConfig = {
+          OnBootSec = "${toString health.intervalSec}s";
+          OnUnitActiveSec = "${toString health.intervalSec}s";
+          RandomizedDelaySec = "30s";
+          AccuracySec = "1s";
+        };
+      });
+      systemd.services = healthUnits (container: count: {
+        description = "Check runner health in ${container}";
+        serviceConfig = {
+          Type = "oneshot";
+          StateDirectory = "${container}-health";
+          ExecStart = "${lib.getExe healthCheck} ${container} ${toString count}";
+        };
+      });
+    })
 
     {
       assertions = [
