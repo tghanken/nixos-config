@@ -133,6 +133,51 @@ registration, which avoids stale credentials after GitHub deletes idle
 runners. GitHub runner names look like
 `tghanken-nixos-config-hercules-01` (zero-padded index).
 
+## Automatic recovery
+
+By default, each owner gets a host timer named `<container>-health.timer`.
+It runs every 10 minutes with up to 30 seconds of jitter. One runner
+continuously active for at least five minutes protects the whole container,
+whether waiting for work or running a job.
+
+The check looks for a recent automatic restart with no stable runner, or
+a container where every runner is failed or activating. It checks the start
+time because the restart count also includes earlier jobs. A young active
+listener may already have a job, so the check samples again every 10 seconds
+for up to five minutes. Each unit can restart once after a job, even if
+several jobs finish together. If the same unit starts again at least twice
+during the wait and no runner reaches stability, the check restarts the
+container even if a young listener is active at the deadline. Two short
+jobs on the same runner can also meet this threshold.
+Missing units or a failed query suppress recovery.
+
+The host records each attempt in `/var/lib/<container>-health/last-restart`
+before requesting a restart, limiting recovery to once per hour per owner
+even during a GitHub outage. To change the defaults, set these options on
+the host.
+
+```nix
+services.github-runner-containers.healthCheck = {
+  enable = true;
+  intervalSec = 600;
+  windowSec = 300;
+  cooldownSec = 3600;
+};
+```
+
+### Investigating a stall
+
+The root cause still needs to be captured ([#157, option 3](https://github.com/tghanken/nixos-config/issues/157)).
+On the host, replace `<container>` with the owner container name. Check the
+watchdog decision and capture the runner logs before a manual restart.
+Look for registration failures involving replacement or saved credentials.
+
+```bash
+journalctl -u '<container>-health.service' --since -2h
+journalctl -M <container> -u 'github-runner-*' --since -2h
+systemctl restart container@<container>
+```
+
 ## Parallelism (`num`)
 
 Set `num` on a repo entry to register that many parallel runners (same
