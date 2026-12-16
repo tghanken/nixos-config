@@ -103,12 +103,21 @@
     };
   in
     # Bloomery wraps the flake for `bloomery check` (spec validation, code
-    # health gates, check catalog). Checks are merged additively; every other
-    # output family comes from nixosConfig unchanged.
+    # health gates, check catalog). Only checks merge automatically.
     bloomery.mkFlake {
       inherit (inputs) nixpkgs;
       root = ./.;
       systems = ["x86_64-linux"];
-      extraOutputs = _: nixosConfig;
+      extraOutputs = {
+        eachSystem,
+        perSystemWorkspace,
+        ...
+      }:
+        nixosConfig
+        // {
+          packages = eachSystem (system:
+            nixosConfig.packages.${system}
+            // {inherit (perSystemWorkspace.${system}.packages) github-runner-health;});
+        };
     };
 }

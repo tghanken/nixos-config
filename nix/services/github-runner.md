@@ -167,10 +167,11 @@ runners. GitHub runner names look like
 
 The [runner specification](../../.bloomery/specs/RUNNER/README.md)
 separates manual registration checks from automated recovery scenarios.
-Run `nix build -L --no-link path:.#checks.x86_64-linux.github-runner-health-test`
-to exercise the packaged watchdog with simulated systemd responses.
-Use `bloomery spec trace RUNNER-HEALTH-DECISION-001` in the dev shell to
-find the check for stable listeners.
+Run `nix develop path:. --command bloomery check --check '*:github-runner-health:test'`
+to test the [Rust watchdog](../../packages/rust/bins/github-runner-health)
+with simulated systemd responses and clocks. Use
+`bloomery spec trace RUNNER-HEALTH-DECISION-001` in the dev shell to
+find the tests for stable listeners.
 
 ## Automatic recovery
 
@@ -188,10 +189,20 @@ several jobs finish together. If the same unit starts again at least twice
 during the wait and no runner reaches stability, the check restarts the
 container even if a young listener is active at the deadline. Two short
 jobs on the same runner can also meet this threshold.
+
 The host uses `machinectl` to find the container leader and `nsenter` to query
 the configured services directly inside the container. Failed queries or
 incomplete samples log a warning and skip recovery until the next check.
 These checks exit successfully so the service stays out of the failed state.
+
+Bloomery builds the Rust watchdog in `packages/rust/bins/github-runner-health`
+and exposes it as the flake package `github-runner-health`. The host service
+passes the container name and expected unit names as arguments, sets
+`WINDOW_SEC` and `COOLDOWN_SEC` from `healthCheck.windowSec` and
+`healthCheck.cooldownSec`, and puts systemd and util-linux on `PATH`.
+The decision logic uses parsed samples, monotonic time and the previous
+restart attempt. The I/O layer runs the commands, updates the stamp in
+`STATE_DIRECTORY` and logs the outcome.
 
 The host records each attempt in `/var/lib/<container>-health/last-restart`
 before requesting a restart, limiting recovery to once per hour per owner

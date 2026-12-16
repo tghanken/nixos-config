@@ -1,8 +1,6 @@
-# This repository has no Rust code. The virtual workspace exists only so
-# Bloomery can lock and check the flake (see .bloomery/config.toml). Cargo
-# rejects a virtual workspace with zero members, so it declares one
-# placeholder package that Bloomery never builds or checks: the workspace
-# options in .bloomery/config.toml set `members = []`.
 [workspace]
-members = ["bloomery-placeholder"]
+members = ["packages/rust/bins/*"]
 resolver = "2"
+
+[workspace.dependencies]
+libc = { default-features = false, version = "0.2" }

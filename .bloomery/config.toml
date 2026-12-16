@@ -1,9 +1,4 @@
 # Bloomery workspace configuration (https://github.com/actionable-work/bloomery).
-# This repository is a pure NixOS configuration flake: the root Cargo
-# workspace is intentionally empty and exists only so Bloomery can lock and
-# check the flake. All real outputs (nixosConfigurations, colmena, packages,
-# apps, devShells, formatter and checks) come from the flake-parts flake in
-# nix/ and are passed through via bloomery.mkFlake's extraOutputs.
 version = 4
 
 [build]
@@ -13,71 +8,77 @@ devPackages = false
 libPackages = false
 profileName = "release"
 unify = true
-# The placeholder member exists only to satisfy Cargo's non-empty virtual
-# workspace rule; Bloomery builds and checks no members in this repo.
-members = []
 
 # The repository's own devShell (nix/devshells/default.nix) stays the default;
 # it already carries the Bloomery CLI.
 [devShell]
 enable = false
 
+# Run the workspace tests and Clippy alongside the NixOS checks.
 [checks]
 enable = true
 
-# No Rust dependencies exist in this workspace, so the crate dependency
-# policy gates have nothing to scan.
+# Check the runner dependency graph for banned crates.
 [checks.bans]
-enable = false
+enable = true
 
+# Catch stale Bloomery metadata after Cargo changes.
 [checks.lockFreshness]
-enable = false
+enable = true
 
+# Build the binary shipped in the host service.
 [checks.packages]
-enable = false
+enable = true
 
+# Check locked releases against the offline yank snapshot.
 [checks.yanked]
-enable = false
+enable = true
 
+# The flake does not supply the required rustsecAdvisoryDb input.
 [checks.vulnerabilities]
 enable = false
 
+# No workspace license allowlist has been adopted.
 [checks.licenses]
 enable = false
 
-# This repository has no Rust code, and the placeholder workspace member is
-# not a selected build target (members = [] above), so Bloomery's Rust-only
-# gates have nothing to analyse. They are stated explicitly so check selection
-# has unambiguous controls (no "missing check control" warnings).
+# Check each workspace member independently.
 [checks.crates]
-enable = false
+enable = true
 
+# Keep shared versions such as libc in the root manifest.
 [checks.workspaceDependencies]
-enable = false
+enable = true
 
+# Verify the minimal feature set still builds.
 [checks.noDefaultFeatures]
-enable = false
+enable = true
 
+# Track test runtime as the scenario suite grows.
 [checks.testDuration]
-enable = false
+enable = true
 
 # Evaluation-cost profiling needs an explicit `bloomery check --init-eval-costs`
 # baseline; leave it off until this flake opts in.
 [checks.evalCost]
 enable = false
 
+# Flag slow cases so simulated observation windows stay fast.
 [checks.slowTests]
-enable = false
+enable = true
 
+# Guard the recorded Rust code health score against regressions.
 [checks.codeHealth]
-enable = false
+enable = true
 
+# Keep lint exemptions visible in review.
 [checks.clippySuppressions]
-enable = false
+enable = true
 
+# Use compiler evidence to catch unused direct dependencies.
 [checks.unusedDependencies]
-enable = false
-compiler = false
+enable = true
+compiler = true
 
 # Trace EARS requirements in .bloomery/specs to their tests.
 [checks.specifications]
@@ -99,7 +100,8 @@ paths = ["*.nix", "nix/**/*.nix"]
 testPaths = ["**/*.test.nix"]
 
 [scanners.rust]
-enabled = false
+enabled = true
+paths = ["packages/rust/**/*.rs"]
 
 [scanners.playwright]
 enabled = false

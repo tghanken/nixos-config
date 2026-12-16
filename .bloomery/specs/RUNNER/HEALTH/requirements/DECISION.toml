@@ -20,7 +20,7 @@ design = "design/health-check.md"
 
 [requirements.ears]
 type = "event"
-trigger = "a young listener remains active at the deadline and no unit has restarted twice during observation"
+trigger = "a recent restart and a young active listener are observed at the deadline with no stable peer and no unit has restarted twice during observation"
 system = "the host watchdog"
 action = "suppress recovery even if different units each restarted once"
 
@@ -32,7 +32,7 @@ design = "design/health-check.md"
 
 [requirements.ears]
 type = "event"
-trigger = "no cooldown applies and either the sample is unhealthy (including when all runners fail), the verdict is still starting at the deadline, or one unit restarted at least twice by the deadline with a young listener and no stable peer"
+trigger = "no cooldown applies and either the sample is unhealthy (including when all runners fail), the verdict is still starting at the deadline, or the verdict is listening at the deadline after at least two observed restarts of the same unit"
 system = "the host watchdog"
 action = "request a restart of the owner container"
 

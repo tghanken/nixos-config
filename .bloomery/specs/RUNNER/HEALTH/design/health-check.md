@@ -33,6 +33,7 @@ by a per-container stamp file in the service state directory
 container: the host cannot distinguish its own query failures from real
 outages, and guessing would restart healthy runners.
 
-The decision logic is exercised offline by `github-runner-health-test.sh`,
-which runs the built production script with faked `machinectl`, `nsenter`,
-`systemctl` and `sleep` and a simulated monotonic clock.
+Rust tests in `packages/rust/bins/github-runner-health/src/tests.rs` feed
+simulated systemd responses through the parser and decision logic. They
+advance a monotonic clock between samples and check cooldown against the
+wall-clock timestamp of the previous attempt.
