@@ -149,7 +149,10 @@ several jobs finish together. If the same unit starts again at least twice
 during the wait and no runner reaches stability, the check restarts the
 container even if a young listener is active at the deadline. Two short
 jobs on the same runner can also meet this threshold.
-Missing units or a failed query suppress recovery.
+The host uses `machinectl` to find the container leader and `nsenter` to query
+the configured services directly inside the container. Failed queries or
+incomplete samples log a warning and skip recovery until the next check.
+These checks exit successfully so the service stays out of the failed state.
 
 The host records each attempt in `/var/lib/<container>-health/last-restart`
 before requesting a restart, limiting recovery to once per hour per owner
