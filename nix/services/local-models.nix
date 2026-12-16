@@ -301,29 +301,35 @@ in {
       };
     };
 
-    home-manager.users.${config.services.impermanence.user}.programs.zed-editor.userSettings = lib.mkIf (cfg.codingModel != null) (let
-      m = cfg.models.${cfg.codingModel};
-    in {
-      # Zed's llama.cpp provider, with discovery off: discovery needs llama.cpp's router API.
-      language_models."llama.cpp" = {
-        api_url = cfg.endpoint;
-        auto_discover = false;
-        available_models = [
-          {
-            name = cfg.codingModel;
-            display_name = "${cfg.codingModel} (gufo)";
-            max_tokens = m.options.context or 262144;
-            supports_tools = true;
-            supports_images = true;
-            supports_thinking = true;
-          }
-        ];
-      };
-      agent.default_model = {
-        provider = "llama.cpp";
-        model = cfg.codingModel;
-        enable_thinking = true;
-      };
-    });
+    # The gufo CLI (diagnose, model management) for the primary user, pointed at the same store
+    # as the server.
+    home-manager.users.${config.services.impermanence.user} = {
+      home.packages = [cfg.package];
+      home.sessionVariables.GUFO_MODELS_DIR = cfg.directory;
+      programs.zed-editor.userSettings = lib.mkIf (cfg.codingModel != null) (let
+        m = cfg.models.${cfg.codingModel};
+      in {
+        # Zed's llama.cpp provider, with discovery off: discovery needs llama.cpp's router API.
+        language_models."llama.cpp" = {
+          api_url = cfg.endpoint;
+          auto_discover = false;
+          available_models = [
+            {
+              name = cfg.codingModel;
+              display_name = "${cfg.codingModel} (gufo)";
+              max_tokens = m.options.context or 262144;
+              supports_tools = true;
+              supports_images = true;
+              supports_thinking = true;
+            }
+          ];
+        };
+        agent.default_model = {
+          provider = "llama.cpp";
+          model = cfg.codingModel;
+          enable_thinking = true;
+        };
+      });
+    };
   };
 }
