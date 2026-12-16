@@ -272,6 +272,8 @@ top @ {
           hostPath = "/nix/store";
           isReadOnly = true;
         };
+        # The host's default allowed-users = * permits builds and substitutions
+        # without daemon trust. Setting it to just the runner would exclude others.
         # Read-only so the container cannot replace the host's daemon socket.
         "/nix/var/nix/daemon-socket" = {
           hostPath = "/nix/var/nix/daemon-socket";
@@ -302,12 +304,12 @@ top @ {
         NIX_CONFIG = "experimental-features = nix-command flakes";
       };
 
-      nix.settings = {
+      # A local daemon also allows ordinary builds without trusting the runner.
+      nix.settings = mkIf (!cfg.shareNixStore) {
         experimental-features = [
           "nix-command"
           "flakes"
         ];
-        trusted-users = [runnerUser];
         keep-outputs = true;
         keep-derivations = true;
       };
@@ -501,11 +503,6 @@ in {
           message = "services.github-runner-containers.dockerSocket requires virtualisation.docker.enable";
         }
       ];
-
-      # Host daemon performs substitutions when shareNixStore is on.
-      # trusted-users implies allowed; do not set allowed-users (would risk
-      # narrowing access if merged incorrectly).
-      nix.settings.trusted-users = [runnerUser];
 
       age.secrets = listToAttrs (
         map (owner:

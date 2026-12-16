@@ -29,6 +29,31 @@ With `shareNixStore` enabled, the container and runner use the host's
 so a dev shell that puts another `nix` first on `PATH` can change the thunk
 counts reported by `NIX_SHOW_STATS`.
 
+## Job permissions and store visibility
+
+Jobs run as ordinary Nix clients. The default `allowed-users = *` lets
+`github-runner` build and fetch substitutes. If you restrict that list, include
+the runner alongside other authorized users. Keep it out of `trusted-users`
+because trusted clients can override sandbox and signature checks, effectively
+giving jobs root access on the daemon's machine.
+
+With `shareNixStore = true`, the host daemon performs substitutions using the
+host's `nix.settings.substituters` and `nix.settings.trusted-public-keys`.
+Configure any additional caches and keys there. Check each repository for
+workflow flags or flake `nixConfig` that assume jobs can authorize new caches.
+Client-side settings such as `eval-cores` still work. With sharing disabled,
+each container runs its own daemon and uses its own cache settings. Ordinary
+builds and substitutions need no daemon trust in that mode either.
+
+**Known limitation.** Every job with store sharing enabled can read the entire
+host `/nix/store`, including sources from other repositories built on the host.
+The read-only mount prevents writes but leaves those sources visible. Separate
+stores per owner would close this exposure across owners at the cost of more
+disk space and less reuse of build outputs.
+
+This repository skips self-hosted jobs for pull requests from forks. Apply
+the same guard to other repositories using these runners.
+
 ## Authentication: what to use
 
 The nixpkgs `services.github-runners` module accepts a file containing either:
