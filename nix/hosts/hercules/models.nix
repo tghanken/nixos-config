@@ -8,17 +8,20 @@
 in {
   imports = [../../services/local-models.nix];
 
-  # Gufo's memory settings (docs/install.md): the GPU shares system RAM through the GTT, not a
-  # BIOS reservation. REQUIRES the BIOS UMA frame buffer (iGPU memory) at its 512 MiB minimum:
-  # these values hand the GPU all of a 128 GiB machine's RAM but 4 GiB, which is more memory than
-  # exists while the BIOS still reserves 64 GiB. They are Gufo's for a MemTotal of 125,635 MiB;
-  # `gufo diagnose` prints the exact values for this machine's MemTotal.
+  # Gufo uses shared system RAM via GTT. BIOS UMA MUST be at its 512 MiB minimum.
+  # With 64 GiB reserved these limits exceed physical RAM. Run `gufo diagnose`
+  # to check MemTotal (125635 MiB) and compare its recommendations to our cap.
+  # 80 GiB GPU ceiling + 16 GiB lab + 8 GiB ARC leaves 19139 MiB for the host.
   boot.kernelParams = [
-    "amdgpu.gttsize=121539"
-    "ttm.pages_limit=31113984"
+    "amdgpu.gttsize=81920"
+    "ttm.pages_limit=20971520" # 80 GiB in 4 KiB pages
   ];
 
   services.localModels = {
+    bridge = {
+      interface = "br-lab";
+      address = "10.77.0.1";
+    };
     codingModel = "qwen4-35b-a3b";
 
     models = {
@@ -32,9 +35,13 @@ in {
         # Disk tier for the prompt cache: conversations survive restarts, RAM eviction and swaps to
         # other chat models. gufo writes each conversation's latest checkpoint during idle time;
         # the cap bounds the space, and requests can opt out with `cache_persist: false`.
-        # 128 GiB holds ~20 full 256K conversations (about 23 KB per token); restoring one takes about
+        # Gufo uses shared system RAM via GTT. BIOS UMA MUST be at its 512 MiB minimum.
+        # With 64 GiB reserved these limits exceed physical RAM. Run `gufo diagnose`
+        # to check MemTotal (125635 MiB) and compare its recommendations to our cap.
         # a second, against minutes to process it again. Grow it here; the pool has room.
-        diskCacheBytes = 128 * 1024 * 1024 * 1024; # 128 GiB
+        # Gufo uses shared system RAM via GTT. BIOS UMA MUST be at its 512 MiB minimum.
+        # With 64 GiB reserved these limits exceed physical RAM. Run `gufo diagnose`
+        # to check MemTotal (125635 MiB) and compare its recommendations to our cap.
         # The coding factory caps its own requests at `sessions` and queues the rest. Let llama-swap
         # pass everything (its default turns the 11th concurrent request away) and Gufo queue it.
         concurrencyLimit = 64;

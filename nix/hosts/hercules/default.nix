@@ -10,6 +10,7 @@
     ../../features/ai.nix
     ../../features/development.nix
     ../../features/gaming.nix
+    ../../features/lab-vm.nix
 
     # Services
     ../../services/github-runner.nix
@@ -19,6 +20,7 @@
   networking.hostId = "c1c4e9e4";
   system.stateVersion = "25.11";
 
+  storage.zfsArcMaxGiB = 8;
   storage.disks = [
     "/dev/disk/by-id/nvme-WD_BLACK_SN7100_1TB_25360M801190"
     "/dev/disk/by-id/nvme-WD_BLACK_SN7100_1TB_25360M801886"
@@ -30,6 +32,8 @@
 
   # Desktop monitors: default to unpinned / auto-detect at native 100% scale
   display.monitors = [];
+
+  features.labVm.uplink = "enp191s0";
 
   # Game saves persisted and backed up (registry in nix/features/gaming.nix)
   features.gaming.saves = [
