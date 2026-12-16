@@ -1,0 +1,48 @@
+group = "CONTAINERS"
+
+[[requirements]]
+id = "RUNNER-REGISTRATION-CONTAINERS-001"
+title = "One container per owner with uniquely named runners"
+manual = true
+design = "design/registration.md"
+
+[requirements.ears]
+type = "event"
+trigger = "a host declares runners for a GitHub owner"
+system = "runner service"
+action = "run exactly one container per owner with one ephemeral runner per declared count, each with a unique name suffix"
+
+[[requirements]]
+id = "RUNNER-REGISTRATION-CONTAINERS-002"
+title = "Owner tokens are never shared"
+manual = true
+design = "design/registration.md"
+
+[requirements.ears]
+type = "ubiquitous"
+system = "runner service"
+action = "read each owner's registration token from a dedicated agenix secret bound into that owner's container read-only"
+
+[[requirements]]
+id = "RUNNER-REGISTRATION-CONTAINERS-003"
+title = "Runner services recover from failed starts"
+manual = true
+design = "design/registration.md"
+
+[requirements.ears]
+type = "event"
+trigger = "a runner unit fails to start or exits unexpectedly"
+system = "runner service"
+action = "restart the unit so ephemeral runners recover without a redeploy"
+
+[[requirements]]
+id = "RUNNER-REGISTRATION-CONTAINERS-004"
+title = "Shared store mode reuses the host Nix daemon"
+manual = true
+design = "design/registration.md"
+
+[requirements.ears]
+type = "optional"
+feature = "shareNixStore"
+system = "runner service"
+action = "mount the host Nix store and nix-daemon socket read-only, disable the container-local Nix daemon, and point jobs at the host daemon"
