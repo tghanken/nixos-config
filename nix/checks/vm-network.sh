@@ -14,7 +14,13 @@ add_node() {
   pid=$!
   nodes[$name]=$pid
   while [[ /proc/self/ns/net -ef /proc/$pid/ns/net ]]; do sleep 0.01; done
-  ip link add "$dev" type veth peer name eth0 netns "$pid"
+  if [[ $dev == br-* ]]; then
+    ip link add "$dev" type bridge
+    ip link add "tap-$name" type veth peer name eth0 netns "$pid"
+    ip link set "tap-$name" master "$dev" up
+  else
+    ip link add "$dev" type veth peer name eth0 netns "$pid"
+  fi
   ip addr add "$net.1/30" dev "$dev"
   ip link set "$dev" up
   nsenter -t "$pid" -n ip addr add "$net.2/30" dev eth0
@@ -28,6 +34,23 @@ add_node uplink enp191s0 192.168.1
 ip route add default via 192.168.1.2
 nsenter -t "${nodes[uplink]}" -n ip addr add 203.0.113.1/32 dev eth0
 socat TCP4-LISTEN:8080,reuseaddr,fork EXEC:cat &
+
+gateway_arp() {
+  nsenter -t "${nodes[$1]}" -n arping -q -f -I eth0 -c 2 -w 2 "$2"
+}
+
+# Reproduce the wrong-bridge reply before applying the host configuration.
+gateway_arp web 10.77.0.1
+for name in lab web; do
+  grep "^net\.ipv4\.conf\.br-$name\.arp_" "$host/etc/sysctl.d/60-nixos.conf" | sysctl -p -
+  [[ $(sysctl -n "net.ipv4.conf.br-$name.arp_announce") == 2 ]]
+done
+gateway_arp lab 10.77.0.1
+gateway_arp web 10.77.1.1
+if gateway_arp web 10.77.0.1 || gateway_arp lab 10.77.1.1; then
+  echo "Guest received an ARP reply for another bridge's gateway" >&2
+  exit 1
+fi
 
 probe() {
   local expected=$1 source=$2 address=$3 port=${4:-22}

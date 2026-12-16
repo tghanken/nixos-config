@@ -12,6 +12,7 @@
     // {
       host = "10.77.${toString vm.subnet}.1";
       guest = "10.77.${toString vm.subnet}.2";
+      mac = "52:54:00:77:${lib.fixedWidthString 2 "0" (lib.toLower (lib.toHexString vm.subnet))}:02";
       disks =
         {${name} = vm.systemDiskGiB;}
         // lib.optionalAttrs (vm.workDiskGiB != null) {
@@ -112,6 +113,14 @@ in {
         vm.disks)
       vms;
 
+    # systemd-udevd reapplies interface sysctls as each bridge appears.
+    boot.kernel.sysctl =
+      lib.concatMapAttrs (name: _: {
+        "net.ipv4.conf.br-${name}.arp_ignore" = 1;
+        "net.ipv4.conf.br-${name}.arp_announce" = 2;
+      })
+      vms;
+
     networking = {
       networkmanager.unmanaged = lib.concatMap (name: ["interface-name:br-${name}" "interface-name:tap-${name}"]) (lib.attrNames vms);
       interfaces =
@@ -207,7 +216,7 @@ in {
             -drive if=pflash,format=raw,file="$vars" \
             -drive if=virtio,format=raw,cache=none,discard=unmap,file=/dev/zvol/zroot/vm/${name} \
             ${lib.optionalString (vm.workDiskGiB != null) "-drive if=virtio,format=raw,cache=none,discard=unmap,file=/dev/zvol/zroot/vm/${name}-work"} \
-            -nic tap,ifname=tap-${name},script=no,downscript=no,model=virtio-net-pci \
+            -nic tap,ifname=tap-${name},script=no,downscript=no,model=virtio-net-pci,mac=${vm.mac} \
             -display none -vga none -serial unix:/run/${name}/serial,server=on,wait=off \
             -monitor unix:/run/${name}/monitor,server=on,wait=off "''${media[@]}"
         '';
