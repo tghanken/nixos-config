@@ -1,0 +1,61 @@
+group = "DECISION"
+
+[[requirements]]
+id = "RUNNER-HEALTH-DECISION-001"
+title = "Stable peer or no recent restart"
+manual = false
+design = "design/health-check.md"
+
+[requirements.ears]
+type = "event"
+trigger = "any listener has been continuously active for the stability window or at least one unit is neither failed nor activating and no unit restarted recently"
+system = "the host watchdog"
+action = "report the container healthy without restarting it"
+
+[[requirements]]
+id = "RUNNER-HEALTH-DECISION-002"
+title = "Normal job completion"
+manual = false
+design = "design/health-check.md"
+
+[requirements.ears]
+type = "event"
+trigger = "a young listener remains active at the deadline and no unit has restarted twice during observation"
+system = "the host watchdog"
+action = "suppress recovery even if different units each restarted once"
+
+[[requirements]]
+id = "RUNNER-HEALTH-DECISION-003"
+title = "Recovery after failure or repeated starts"
+manual = false
+design = "design/health-check.md"
+
+[requirements.ears]
+type = "event"
+trigger = "no cooldown applies and either the sample is unhealthy (including when all runners fail), the verdict is still starting at the deadline, or one unit restarted at least twice by the deadline with a young listener and no stable peer"
+system = "the host watchdog"
+action = "request a restart of the owner container"
+
+[[requirements]]
+id = "RUNNER-HEALTH-DECISION-004"
+title = "Restart cooldown"
+manual = false
+design = "design/health-check.md"
+
+[requirements.ears]
+type = "event"
+trigger = "a restart would occur within the cooldown after the previous attempt"
+system = "the host watchdog"
+action = "suppress the restart"
+
+[[requirements]]
+id = "RUNNER-HEALTH-DECISION-005"
+title = "Invalid sample"
+manual = false
+design = "design/health-check.md"
+
+[requirements.ears]
+type = "event"
+trigger = "leader discovery or the unit query fails or returned records are incomplete, malformed, duplicated, unexpected or unloaded"
+system = "the host watchdog"
+action = "warn and exit successfully without requesting recovery"

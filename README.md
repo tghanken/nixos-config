@@ -19,21 +19,21 @@ All hosts categorize state into four distinct tiers to eliminate configuration d
 
 ## Quick Reference (`just`)
 
-The repository includes a [justfile](file:///home/tghanken/Repos/os/nixos-config/justfile) with shortcuts for day-to-day operations:
+The repository includes a [justfile](justfile) with shortcuts for day-to-day operations:
 
-| Task                 | Command                                  | Alias            | Description                                                                          |
-| :------------------- | :--------------------------------------- | :--------------- | :----------------------------------------------------------------------------------- |
-| **Format**           | `nix fmt`                                | —                | Format all files using DAG-ordered treefmt (Alejandra, Shfmt, Taplo, Yamlfmt, Oxfmt) |
-| **Validate**         | `nix flake check -L path:.`              | —                | Run all CI checks, disk layout contracts, and package builds                         |
-| **Update Layouts**   | `just update-disk-layouts`               | `just udl`       | Regenerate checked-in `disk-layout.json` contracts across all hosts                  |
-| **Deploy Fleet**     | `just deploy [target]`                   | —                | Deploy changes to servers (or a target host/tag) via Colmena                         |
-| **Deploy All**       | `just deploy-all`                        | —                | Apply closures to all reachable fleet nodes                                          |
-| **Edit Secret**      | `just edit-secret <name>`                | `just es <name>` | Decrypt, edit, and re-encrypt a master secret with `agenix`                          |
-| **Rekey Secrets**    | `just rekey-secrets`                     | `just rs`        | Rekey secrets for all hosts using `agenix-rekey`                                     |
-| **Re-image Host**    | `just reimage <host> [target]`           | —                | Idempotently wipe, partition, restore backups, and reinstall a host                  |
-| **Ingest Host Keys** | `just ingest-keys [hosts...]`            | —                | Retrieve and encrypt active SSH host keys from running nodes                         |
-| **Pregenerate Sync** | `just pregenerate-syncthing-keys [host]` | `just psk`       | Pregenerate Syncthing cert, ID, and age key for workstations                         |
-| **Ingest Sync IDs**  | `just ingest-syncthing-ids`              | `just isi`       | Query running workstations for Syncthing device IDs (legacy fallback)                |
+| Task                 | Command                                  | Alias            | Description                                                                                    |
+| :------------------- | :--------------------------------------- | :--------------- | :--------------------------------------------------------------------------------------------- |
+| **Format**           | `nix fmt`                                | —                | Format all files using DAG-ordered treefmt (Alejandra, Shfmt, Taplo, Yamlfmt, Oxfmt)           |
+| **Validate**         | `nix develop . --command bloomery check` | —                | Run Bloomery's spec/health gates plus all CI checks, disk layout contracts, and package builds |
+| **Update Layouts**   | `just update-disk-layouts`               | `just udl`       | Regenerate checked-in `disk-layout.json` contracts across all hosts                            |
+| **Deploy Fleet**     | `just deploy [target]`                   | —                | Deploy changes to servers (or a target host/tag) via Colmena                                   |
+| **Deploy All**       | `just deploy-all`                        | —                | Apply closures to all reachable fleet nodes                                                    |
+| **Edit Secret**      | `just edit-secret <name>`                | `just es <name>` | Decrypt, edit, and re-encrypt a master secret with `agenix`                                    |
+| **Rekey Secrets**    | `just rekey-secrets`                     | `just rs`        | Rekey secrets for all hosts using `agenix-rekey`                                               |
+| **Re-image Host**    | `just reimage <host> [target]`           | —                | Idempotently wipe, partition, restore backups, and reinstall a host                            |
+| **Ingest Host Keys** | `just ingest-keys [hosts...]`            | —                | Retrieve and encrypt active SSH host keys from running nodes                                   |
+| **Pregenerate Sync** | `just pregenerate-syncthing-keys [host]` | `just psk`       | Pregenerate Syncthing cert, ID, and age key for workstations                                   |
+| **Ingest Sync IDs**  | `just ingest-syncthing-ids`              | `just isi`       | Query running workstations for Syncthing device IDs (legacy fallback)                          |
 
 ---
 
@@ -82,7 +82,7 @@ Run:
 just update-disk-layouts # or: just udl
 ```
 
-This generates `nix/hosts/<hostname>/disk-layout.json`, which CI checks against during `nix flake check`.
+This generates `nix/hosts/<hostname>/disk-layout.json`, which CI checks against during `bloomery check`.
 
 ### 3. Pregenerate Syncthing Identity (Workstations Only)
 
@@ -151,7 +151,7 @@ just reimage <hostname> root@<IP>
 
 ### Code Quality & Formatting
 
-We use [treefmt-nix](https://github.com/numtide/treefmt-nix) with a DAG-ordered pipeline configured in [nix/formatter/default.nix](file:///home/tghanken/Repos/os/nixos-config/nix/formatter/default.nix):
+We use [treefmt-nix](https://github.com/numtide/treefmt-nix) with a DAG-ordered pipeline configured in [nix/formatter/default.nix](nix/formatter/default.nix):
 
 - **Nix**: `deadnix` $\to$ `nixf-diagnose` $\to$ `statix` $\to$ `alejandra`
 - **Shell**: `shfmt` $\to$ `shellcheck`
@@ -162,8 +162,20 @@ Run:
 
 ```bash
 nix fmt            # Formats all repository files
-nix flake check -L path:.  # On x86_64-linux, this builds every host toplevel and all other checks
+nix develop . --command bloomery check  # Spec validation + every host toplevel and all other checks
 ```
+
+### Bloomery checks
+
+This flake is wrapped with [`bloomery.mkFlake`](https://github.com/actionable-work/bloomery)
+(`flake.nix`). Bloomery adds specification validation, code-health gates and a
+check catalog on top of the existing flake-parts outputs; every `nixosConfigurations`,
+`colmena`, package, app, devShell, formatter and check output is preserved unchanged
+and still uses this repo's own nixpkgs pin. Specifications live in
+[`.bloomery/specs/`](.bloomery/specs) as EARS requirements traced to tests;
+`.bloomery/config.toml` holds the Bloomery configuration. Run `bloomery check`
+(via `nix develop . --command bloomery check`) to validate specs and build every
+check; `bloomery sync` refreshes the Cargo/Bloomery locks.
 
 ### Secrets Management (`agenix-rekey`)
 
@@ -196,7 +208,7 @@ just deploy-dry          # Builds closures locally without pushing to targets
 
 Workstations automatically discover peer workstations for real-time folder sync:
 
-- **How it works**: [nix/features/sync.nix](file:///home/tghanken/Repos/os/nixos-config/nix/features/sync.nix) inspects `nix/hosts/` for any peer node containing `syncthing/id` and adds it to the private mesh on `tailscale0:22000`.
+- **How it works**: [nix/features/sync.nix](nix/features/sync.nix) inspects `nix/hosts/` for any peer node containing `syncthing/id` and adds it to the private mesh on `tailscale0:22000`.
 - **Declarative Identity in `syncthing/`**:
   - `syncthing/cert.pem`: Public TLS certificate placed in the Nix store and installed into `~/.config/syncthing/` at boot.
   - `syncthing/id`: Public device ID (SHA-256 of `cert.pem`) used by peer nodes to configure mesh pairings.

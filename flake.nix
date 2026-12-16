@@ -15,6 +15,12 @@
     };
 
     # Flake utilities
+    bloomery = {
+      url = "github:actionable-work/bloomery";
+      inputs.flake-parts.follows = "flake-parts";
+      inputs.treefmt-nix.follows = "treefmt-nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     devshell = {
       url = "github:numtide/devshell";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -80,12 +86,29 @@
     gufo.url = "github:gufo-org/gufo/v0.42.0";
   };
 
-  outputs = inputs @ {flake-parts, ...}:
-    flake-parts.lib.mkFlake {inherit inputs;} {
+  outputs = inputs @ {
+    bloomery,
+    flake-parts,
+    ...
+  }: let
+    # The repo's own flake-parts flake keeps producing every existing output
+    # (nixosConfigurations, colmena, packages, apps, devShells, formatter and
+    # checks) on this repo's own nixpkgs pin.
+    nixosConfig = flake-parts.lib.mkFlake {inherit inputs;} {
       systems = ["x86_64-linux"];
       imports = [
         inputs.agenix-rekey.flakeModule
         ./nix
       ];
+    };
+  in
+    # Bloomery wraps the flake for `bloomery check` (spec validation, code
+    # health gates, check catalog). Checks are merged additively; every other
+    # output family comes from nixosConfig unchanged.
+    bloomery.mkFlake {
+      inherit (inputs) nixpkgs;
+      root = ./.;
+      systems = ["x86_64-linux"];
+      extraOutputs = _: nixosConfig;
     };
 }
