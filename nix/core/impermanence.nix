@@ -99,10 +99,10 @@ in {
       "${cfg.userPersistPath}".neededForBoot = mkIf (config.fileSystems ? "${cfg.userPersistPath}") (mkDefault true);
     };
 
-    # Automatically derive directory ownership for filesystems mounted inside user home or /data
+    # Automatically derive directory ownership for filesystems mounted inside user home
     systemd.tmpfiles.rules = let
       userHome = "/home/${cfg.user}";
-      managedMounts = lib.filterAttrs (mp: _: (lib.hasPrefix userHome mp && mp != userHome) || mp == "/data/models") config.fileSystems;
+      managedMounts = lib.filterAttrs (mp: _: lib.hasPrefix userHome mp && mp != userHome) config.fileSystems;
     in
       [
         "d ${userHome} 0700 ${cfg.user} users -"
