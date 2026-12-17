@@ -22,7 +22,7 @@
     assert proxy.private.trustedKeys == keys;
     assert builtins.all (key: builtins.elem key settings.trusted-public-keys) keys;
     assert settings.fallback && settings.connect-timeout == 1 && settings.download-attempts == 1;
-    assert auth.requestTimeout == 3;
+    assert auth.requestTimeout == 15;
     assert builtins.all (path: builtins.elem path directories == impermanence.enable)
     ["/etc/stockhouse" "/var/lib/stockhouse"];
     assert builtins.all (url: builtins.elem url settings.substituters) ([
