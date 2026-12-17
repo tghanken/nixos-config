@@ -873,11 +873,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797374175,
-        "narHash": "sha256-QwxHEP7dXr2z1+q7/dx0zGu5j+qyqLUNbSR4fCIErik=",
+        "lastModified": 1797477311,
+        "narHash": "sha256-iicTkPqW7KCs8VARCfkeKZ99aPTG8/nvQbKkd86m4qc=",
         "owner": "actionable-work",
         "repo": "stockhouse",
-        "rev": "1b3d19a1fd72640283499d010e47f038643856f8",
+        "rev": "4597915ab8e606408859eec8b57647ff097d8486",
         "type": "github"
       },
       "original": {
