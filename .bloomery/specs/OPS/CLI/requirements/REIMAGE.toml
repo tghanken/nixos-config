@@ -1,0 +1,29 @@
+group = "REIMAGE"
+
+[[requirements]]
+id = "OPS-CLI-REIMAGE-001"
+title = "re-imaging preserves the committed host identity"
+manual = false
+design = "design/cli.md"
+ears = { type = "event", trigger = "reimage-host runs for a host with committed key material", system = "the nxcli reimage-host subcommand", action = "decrypt key.age with a master identity and verify it against key.pub, ingest the live key when only key.pub exists, or generate a fresh identity when asked, refusing on mismatch" }
+
+[[requirements]]
+id = "OPS-CLI-REIMAGE-002"
+title = "re-imaging refusals"
+manual = false
+design = "design/cli.md"
+ears = { type = "unwanted_behavior", trigger = "the target resolves into the Tailscale range or ends in .ts.net, or the host directory does not exist", system = "the nxcli reimage-host subcommand", action = "refuse with an explanatory error and the list of valid hosts without running any nixos-anywhere command" }
+
+[[requirements]]
+id = "OPS-CLI-REIMAGE-003"
+title = "phased re-imaging restores backups"
+manual = false
+design = "design/cli.md"
+ears = { type = "event", trigger = "the target host has features.backup enabled and --no-restore was not given", system = "the nxcli reimage-host subcommand", action = "decrypt configured Restic secrets before running the nixos-anywhere disko phase, refuse on decryption failure, restore the latest Restic host and user snapshots with the Bash-sourced environment and the decrypted password taking precedence, re-apply the staged host keys, and run the install phase with per-home chown taken from the restored uid and gid maps" }
+
+[[requirements]]
+id = "OPS-CLI-REIMAGE-004"
+title = "single-shot re-imaging without backup"
+manual = false
+design = "design/cli.md"
+ears = { type = "event", trigger = "backup restore is not configured or is disabled", system = "the nxcli reimage-host subcommand", action = "run a single nixos-anywhere invocation with the staged extra files, the selected phases, the ssh timeout options, any extra arguments, and the target" }

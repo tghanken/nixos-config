@@ -1,0 +1,15 @@
+group = "HOSTKEYS"
+
+[[requirements]]
+id = "OPS-CLI-HOSTKEYS-001"
+title = "host key ingestion writes committed files"
+manual = false
+design = "design/cli.md"
+ears = { type = "event", trigger = "ingest-host-keys fetches a host key successfully", system = "the nxcli ingest-host-keys subcommand", action = "run ssh with BatchMode, ConnectTimeout and StrictHostKeyChecking options, write the normalized key.pub with mode 0644, and encrypt the fetched key with rage -R to key.age with mode 0644" }
+
+[[requirements]]
+id = "OPS-CLI-HOSTKEYS-002"
+title = "host key ingestion refusals"
+manual = false
+design = "design/cli.md"
+ears = { type = "unwanted_behavior", trigger = "--target is combined with more than one host, or the fetched key differs from the committed key.pub without --force", system = "the nxcli ingest-host-keys subcommand", action = "refuse with an error message and leave the committed key files untouched" }

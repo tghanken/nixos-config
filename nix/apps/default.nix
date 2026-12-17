@@ -5,74 +5,49 @@
     config,
     ...
   }: let
-    reimageHostPkg = import ./reimage-host.nix {
-      inherit pkgs;
-      lib = inputs.nixpkgs.lib;
-      nixos-anywhere = inputs'.nixos-anywhere.packages.default;
-      agenix-rekey-pkg = config.agenix-rekey.package;
+    inherit (pkgs) lib;
+    keys = import ../lib/keys.nix {inherit lib;};
+    cli = inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.nxcli;
+    agenix = config.agenix-rekey.package;
+    keyTools = [pkgs.rage pkgs.age-plugin-yubikey pkgs.gawk];
+    tools = {
+      ingest-host-keys = keyTools ++ [pkgs.openssh];
+      ingest-syncthing-ids = [pkgs.openssh pkgs.gnugrep];
+      pregenerate-syncthing-keys = keyTools ++ [agenix pkgs.syncthing pkgs.git pkgs.gnugrep];
+      reimage-host =
+        keyTools
+        ++ [
+          agenix
+          inputs'.nixos-anywhere.packages.default
+          pkgs.bash
+          pkgs.openssh
+          pkgs.git
+          pkgs.restic
+          pkgs.jq
+          pkgs.syncthing
+        ];
+      rekey-secrets = keyTools ++ [agenix pkgs.openssh pkgs.findutils];
+      update-disk-layouts = [pkgs.nix];
     };
-
-    ingestHostKeysPkg = import ./ingest-host-keys.nix {
-      inherit pkgs;
-      lib = inputs.nixpkgs.lib;
-    };
-
-    ingestSyncthingIdsPkg = import ./ingest-syncthing-ids.nix {
-      inherit pkgs;
-      lib = inputs.nixpkgs.lib;
-    };
-
-    updateDiskLayoutsPkg = import ./update-disk-layouts.nix {
-      inherit pkgs;
-      inherit (config) self;
-    };
-
-    pregenerateSyncthingKeysPkg = import ./pregenerate-syncthing-keys.nix {
-      inherit pkgs;
-      lib = inputs.nixpkgs.lib;
-      agenix-rekey-pkg = config.agenix-rekey.package;
-    };
-
-    rekeySecretsPkg = import ./rekey-secrets.nix {
-      inherit pkgs;
-      lib = inputs.nixpkgs.lib;
-      agenix-rekey-pkg = config.agenix-rekey.package;
-    };
+    packages = lib.mapAttrs (name: deps:
+      pkgs.writeShellApplication {
+        inherit name;
+        runtimeInputs = [pkgs.coreutils] ++ deps;
+        runtimeEnv = {
+          NXCLI_MASTER_RECIPIENTS = keys.mkMasterRecipientsFile pkgs "tghanken";
+          NX_IDENTITIES = "${keys.masterIdentityDir}";
+          NX_SLOT = keys.backupIdentitySlot;
+        };
+        text = ''
+          exec ${cli}/bin/nxcli ${name} "$@"
+        '';
+      })
+    tools;
   in {
-    packages = {
-      reimage-host = reimageHostPkg;
-      ingest-host-keys = ingestHostKeysPkg;
-      ingest-syncthing-ids = ingestSyncthingIdsPkg;
-      pregenerate-syncthing-keys = pregenerateSyncthingKeysPkg;
-      update-disk-layouts = updateDiskLayoutsPkg;
-      rekey-secrets = rekeySecretsPkg;
-    };
-
-    apps = {
-      reimage-host = {
-        type = "app";
-        program = "${reimageHostPkg}/bin/reimage-host";
-      };
-      ingest-host-keys = {
-        type = "app";
-        program = "${ingestHostKeysPkg}/bin/ingest-host-keys";
-      };
-      ingest-syncthing-ids = {
-        type = "app";
-        program = "${ingestSyncthingIdsPkg}/bin/ingest-syncthing-ids";
-      };
-      pregenerate-syncthing-keys = {
-        type = "app";
-        program = "${pregenerateSyncthingKeysPkg}/bin/pregenerate-syncthing-keys";
-      };
-      update-disk-layouts = {
-        type = "app";
-        program = "${updateDiskLayoutsPkg}/bin/update-disk-layouts";
-      };
-      rekey-secrets = {
-        type = "app";
-        program = "${rekeySecretsPkg}/bin/rekey-secrets";
-      };
-    };
+    inherit packages;
+    apps = lib.genAttrs (builtins.attrNames packages) (name: {
+      type = "app";
+      program = "${packages.${name}}/bin/${name}";
+    });
   };
 }

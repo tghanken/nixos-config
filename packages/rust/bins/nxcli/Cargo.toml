@@ -1,0 +1,10 @@
+[package]
+name = "nxcli"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Operational CLI for this repository: host key ingestion, Syncthing identity management, re-imaging, rekeying and disk layout refresh."
+
+[dependencies]
+nxcli-core.workspace = true
+nxcli-reimage.workspace = true

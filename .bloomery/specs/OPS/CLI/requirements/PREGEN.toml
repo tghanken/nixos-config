@@ -1,0 +1,15 @@
+group = "PREGEN"
+
+[[requirements]]
+id = "OPS-CLI-PREGEN-001"
+title = "Syncthing pregeneration uses exact commands"
+manual = false
+design = "design/cli.md"
+ears = { type = "event", trigger = "pregenerate-syncthing-keys generates an identity for a workstation missing its keys", system = "the nxcli pregenerate-syncthing-keys subcommand", action = "run syncthing generate and device-id inside a private temp home, write id and cert.pem with mode 0644, encrypt key.pem with rage -R to syncthing/key.age with mode 0644, and skip hosts whose keys already exist unless forced" }
+
+[[requirements]]
+id = "OPS-CLI-PREGEN-002"
+title = "pregeneration rekeys only after generating"
+manual = false
+design = "design/cli.md"
+ears = { type = "event", trigger = "pregenerate-syncthing-keys finishes with at least one generated identity and without --no-rekey", system = "the nxcli pregenerate-syncthing-keys subcommand", action = "run agenix rekey and warn on failure without aborting; when no workstation hosts are found, report it and exit 0 without generating" }

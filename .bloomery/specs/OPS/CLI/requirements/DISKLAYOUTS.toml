@@ -1,0 +1,8 @@
+group = "DISKLAYOUTS"
+
+[[requirements]]
+id = "OPS-CLI-DISKLAYOUTS-001"
+title = "disk layout contracts are regenerated"
+manual = false
+design = "design/cli.md"
+ears = { type = "event", trigger = "update-disk-layouts runs", system = "the nxcli update-disk-layouts subcommand", action = "evaluate each host disko devices with the exact nix eval invocation and write nix/hosts/<host>/disk-layout.json" }

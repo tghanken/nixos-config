@@ -117,7 +117,9 @@
         // {
           packages = eachSystem (system:
             nixosConfig.packages.${system}
-            // {inherit (perSystemWorkspace.${system}.packages) github-runner-health;});
+            // {
+              inherit (perSystemWorkspace.${system}.packages) github-runner-health nxcli;
+            });
         };
     };
 }
