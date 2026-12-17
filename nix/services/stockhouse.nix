@@ -41,7 +41,9 @@ in {
     auth = {
       enable = true;
       inherit server;
-      requestTimeout = 3;
+      # Issuing a token waits for the cache to see the grant, which can take
+      # several seconds when the server reopens an idle database.
+      requestTimeout = 15;
       clientId = "stockhouse-cli";
       scopes = ["cache:read" "cache:write"];
       store.mode = "sealed";
