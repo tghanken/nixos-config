@@ -1,6 +1,7 @@
 {config, ...}: {
   imports = [
     ./system.nix
+    ../services/stockhouse.nix
     ./headless.nix
     ./tailscale.nix
     ./impermanence.nix

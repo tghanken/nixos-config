@@ -1,0 +1,81 @@
+{
+  config,
+  inputs,
+  lib,
+  pkgs,
+  ...
+}: let
+  inherit (config.services) stockhouse impermanence;
+  inherit (stockhouse) proxy auth;
+  listen = "${proxy.address}:${toString proxy.port}";
+  # The module exposes only the OAuth timeout. Set the proxy's own connect
+  # and per-read timeout in its TOML, reusing the module's sealed credential.
+  proxyConfig = (pkgs.formats.toml {}).generate "stockhouse-proxy.toml" {
+    version = 1;
+    inherit listen;
+    inherit (proxy) priority;
+    request_timeout_secs = 2;
+    private = {
+      inherit (proxy.private) url;
+      trusted_keys = proxy.private.trustedKeys;
+      credential.server = "${auth.configFile}";
+    };
+  };
+  server = "https://lab.actionable-internal.work/";
+  oauth = "${server}app/oauth";
+in {
+  imports = [inputs.stockhouse.nixosModules.default];
+
+  services.stockhouse = {
+    proxy = {
+      enable = true;
+      configureNix = false; # The module would force the proxy as the only cache.
+      private = {
+        url = "https://lab-cache.actionable-internal.work/t/1/";
+        trustedKeys = [
+          "t1.lab-cache.actionable-internal.work-1:nSX56l7BSVxaywMn7XtG55h8UKsFbJDvcKIF5Sn+m4U="
+          "lab-cache.actionable-internal.work-1:hOKS0OTdb+W8DjNj0oQs6nqQmV172mbCWVuN1/ezS4I="
+        ];
+      };
+    };
+    auth = {
+      enable = true;
+      inherit server;
+      requestTimeout = 3;
+      clientId = "stockhouse-cli";
+      scopes = ["cache:read" "cache:write"];
+      store.mode = "sealed";
+      endpoints = {
+        authorization = "${oauth}/authorize";
+        token = "${oauth}/token";
+        deviceAuthorization = "${oauth}/device";
+        revocation = "${oauth}/revoke";
+      };
+    };
+    uploader = lib.mkIf (config.networking.hostName == "hercules") {
+      enable = true;
+      backend = "server";
+    };
+  };
+
+  systemd.services.stockhouse-proxy.serviceConfig.ExecStart =
+    lib.mkForce "${stockhouse.package}/bin/stockhouse proxy --config ${proxyConfig}";
+
+  nix.settings = {
+    substituters = lib.mkAfter ["http://${listen}"];
+    trusted-public-keys = proxy.private.trustedKeys;
+  };
+
+  # Keep the sealing key, sealed tokens and upload queue across root rollback.
+  environment.persistence.${impermanence.hostPersistPath}.directories = lib.mkIf impermanence.enable [
+    {
+      directory = "/etc/stockhouse";
+      mode = "0700";
+    }
+    {
+      directory = "/var/lib/stockhouse";
+      user = "stockhouse";
+      group = "stockhouse";
+    }
+  ];
+}
