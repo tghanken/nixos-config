@@ -1,0 +1,37 @@
+group = "RENDER"
+
+[[requirements]]
+id = "SERVICES-UNITS-RENDER-001"
+title = "Runner watchdog activation"
+manual = false
+design = "design/render.md"
+
+[requirements.ears]
+type = "event"
+trigger = "the runner health files are rendered"
+system = "the unit checks"
+action = "compare the complete Billet ExecStart with the host command and verify the observation window alongside the host oneshot and timer interval"
+
+[[requirements]]
+id = "SERVICES-UNITS-RENDER-002"
+title = "Bridge proxy activation"
+manual = false
+design = "design/render.md"
+
+[requirements.ears]
+type = "event"
+trigger = "the model proxy files are rendered"
+system = "the unit checks"
+action = "compare the complete Billet ExecStart with the host command and verify the dynamic user and bridge socket binding"
+
+[[requirements]]
+id = "SERVICES-UNITS-RENDER-003"
+title = "Append-only backup listener"
+manual = false
+design = "design/render.md"
+
+[requirements.ears]
+type = "event"
+trigger = "the backup files are rendered with default settings"
+system = "the unit checks"
+action = "compare the complete Billet ExecStart with the native command and verify the append-only flag and socket address"
