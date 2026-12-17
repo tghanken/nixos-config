@@ -1,0 +1,8 @@
+group = "SYNCTHING"
+
+[[requirements]]
+id = "OPS-CLI-SYNCTHING-001"
+title = "device id ingestion saves queried ids"
+manual = false
+design = "design/cli.md"
+ears = { type = "event", trigger = "ingest-syncthing-ids queries a workstation over SSH", system = "the nxcli ingest-syncthing-ids subcommand", action = "run ssh with the batch options and the fixed remote query script, save the returned device id to syncthing/id when the directory exists and to syncthing.id otherwise, and warn without writing when the query returns nothing" }

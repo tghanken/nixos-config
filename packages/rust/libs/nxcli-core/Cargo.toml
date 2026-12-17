@@ -1,0 +1,12 @@
+[package]
+name = "nxcli-core"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Shared machinery for the nxcli operational CLI: command runner, filesystem helpers, key plumbing and argument-parsing primitives."
+
+[dependencies]
+libc.workspace = true
+
+[lib]
+path = "src/lib.rs"

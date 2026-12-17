@@ -1,0 +1,12 @@
+[package]
+name = "nxcli-reimage"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "The reimage-host subcommand: idempotent re-imaging that preserves the host SSH identity and restores Restic backups across full disk wipes."
+
+[dependencies]
+nxcli-core.workspace = true
+
+[lib]
+path = "src/lib.rs"

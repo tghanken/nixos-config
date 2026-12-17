@@ -1,6 +1,8 @@
 [workspace]
-members = ["packages/rust/bins/*"]
+members = ["packages/rust/bins/*", "packages/rust/libs/*"]
 resolver = "2"
 
 [workspace.dependencies]
 libc = { default-features = false, version = "0.2" }
+nxcli-core = { path = "packages/rust/libs/nxcli-core", default-features = false }
+nxcli-reimage = { path = "packages/rust/libs/nxcli-reimage", default-features = false }

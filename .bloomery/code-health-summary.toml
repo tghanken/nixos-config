@@ -1,9 +1,18 @@
 algorithm_version = 2
 schema_version = 5
-workspace = 9952
+workspace = 9801
 
 [crates."packages/rust/bins/github-runner-health/"]
 floor = 9952
+
+[crates."packages/rust/bins/nxcli/"]
+floor = 9779
+
+[crates."packages/rust/libs/nxcli-core/"]
+floor = 9929
+
+[crates."packages/rust/libs/nxcli-reimage/"]
+floor = 9707
 
 [policy.scoring]
 crateSlocLimit = 1500
