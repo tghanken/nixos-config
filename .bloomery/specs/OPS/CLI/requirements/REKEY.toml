@@ -1,0 +1,15 @@
+group = "REKEY"
+
+[[requirements]]
+id = "OPS-CLI-REKEY-001"
+title = "verification precedes rekeying"
+manual = false
+design = "design/cli.md"
+ears = { type = "event", trigger = "rekey-secrets runs without the edit subcommand", system = "the nxcli rekey-secrets subcommand", action = "verify every host key pair by decrypting key.age and matching key.pub, and abort with exit 1 before invoking agenix when any pair fails" }
+
+[[requirements]]
+id = "OPS-CLI-REKEY-002"
+title = "rekeying delegates to agenix"
+manual = false
+design = "design/cli.md"
+ears = { type = "event", trigger = "all host key pairs verify", system = "the nxcli rekey-secrets subcommand", action = "run agenix rekey with the passthrough arguments, exit 0 without rekeying for --check-only, and for the edit subcommand run agenix edit and propagate its exit code" }
