@@ -3,7 +3,15 @@
 Run `sudo stockhouse-auth login --device` once per host, approve with MFA
 in the browser, then run `sudo stockhouse-auth status`. Each host seals its
 own tokens. On hosts with impermanence, the key and state survive rollback.
-Only Hercules uploads build outputs.
+Only Hercules uploads build outputs. After switching Hercules, log out
+and back in as `tghanken` to pick up the `stockhouse-push` group and
+`BLOOMERY_PUSH`. Explicit mode disables the build hook and store rescans.
+
+Bloomery checks in this user's session send eligible outputs to
+`stockhouse push --stdin` after passing or failing. The environment
+overrides each repository's push command. Keep the default stdin delivery
+mode. Run `BLOOMERY_PUSH=0 bloomery check` to skip uploads for one run.
+For a plain Nix build, use `nix build --print-out-paths | stockhouse push --stdin`.
 
 Nix queries cache.nixos.org and the existing caches directly alongside the
 loopback proxy. If the lab is unreachable or still returns 401 after any

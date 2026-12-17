@@ -98,11 +98,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797450664,
-        "narHash": "sha256-18P9x1J2PA1BxJQqev85JCMIMR/sVBAuV4lXW/bOsDM=",
+        "lastModified": 1797486548,
+        "narHash": "sha256-nxMhPLam7lk9/qjW4F+8U84lJiPb6Nk6ksigzMq7DFs=",
         "owner": "actionable-work",
         "repo": "bloomery",
-        "rev": "5757dc440431aaec497c965d2349971dbdcf365d",
+        "rev": "0751a3aef4f284930fe6895178343d02687c63ca",
         "type": "github"
       },
       "original": {
@@ -873,11 +873,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797477311,
-        "narHash": "sha256-iicTkPqW7KCs8VARCfkeKZ99aPTG8/nvQbKkd86m4qc=",
+        "lastModified": 1797516233,
+        "narHash": "sha256-UB6kwfoXUn+MRoc7Qiv8EpVkZimGKc0XNfyfomfOIzA=",
         "owner": "actionable-work",
         "repo": "stockhouse",
-        "rev": "4597915ab8e606408859eec8b57647ff097d8486",
+        "rev": "b0596568a565106b457fe75ca94d84c42ffffde6",
         "type": "github"
       },
       "original": {
