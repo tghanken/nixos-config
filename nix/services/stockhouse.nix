@@ -34,6 +34,7 @@ in {
         url = "https://lab-cache.actionable-internal.work/t/1/";
         trustedKeys = [
           "t1.lab-cache.actionable-internal.work-1:nSX56l7BSVxaywMn7XtG55h8UKsFbJDvcKIF5Sn+m4U="
+          "t1.lab-cache.actionable-internal.work-2:OP5nI14b5bkKIe972E5UXxUou2dJVGG+gU/Vd04wCAI="
           "lab-cache.actionable-internal.work-1:hOKS0OTdb+W8DjNj0oQs6nqQmV172mbCWVuN1/ezS4I="
         ];
       };
@@ -57,8 +58,16 @@ in {
     uploader = lib.mkIf (config.networking.hostName == "hercules") {
       enable = true;
       backend = "server";
+      mode = "explicit";
+      # Uploads are bound by upstream bandwidth; level 19 trades CPU for bytes.
+      zstdLevel = 19;
+      pushUsers = [impermanence.user];
     };
   };
+
+  home-manager.users.${impermanence.user}.home.sessionVariablesExtra = lib.mkIf stockhouse.uploader.enable ''
+    export BLOOMERY_PUSH='["stockhouse","push","--stdin"]'
+  '';
 
   systemd.services.stockhouse-proxy.serviceConfig.ExecStart =
     lib.mkForce "${stockhouse.package}/bin/stockhouse proxy --config ${proxyConfig}";
