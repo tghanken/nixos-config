@@ -57,8 +57,16 @@ in {
     uploader = lib.mkIf (config.networking.hostName == "hercules") {
       enable = true;
       backend = "server";
+      mode = "explicit";
+      # Uploads are bound by upstream bandwidth; level 19 trades CPU for bytes.
+      zstdLevel = 19;
+      pushUsers = [impermanence.user];
     };
   };
+
+  home-manager.users.${impermanence.user}.home.sessionVariablesExtra = lib.mkIf stockhouse.uploader.enable ''
+    export BLOOMERY_PUSH='["stockhouse","push","--stdin"]'
+  '';
 
   systemd.services.stockhouse-proxy.serviceConfig.ExecStart =
     lib.mkForce "${stockhouse.package}/bin/stockhouse proxy --config ${proxyConfig}";

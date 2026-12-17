@@ -15,6 +15,7 @@
     directories =
       map (entry: entry.directory)
       (config.environment.persistence.${impermanence.hostPersistPath}.directories or []);
+    pushCommand = builtins.toJSON ["stockhouse" "push" "--stdin"];
     builds = name == "hercules";
   in
     assert proxy.enable && !proxy.configureNix;
@@ -49,7 +50,13 @@
     };
     assert uploader.enable == builds;
     assert (config.systemd.services ? stockhouse-uploader) == builds;
-    assert !builds || uploader.backend == "server"; true;
+    assert (config.systemd.sockets ? stockhouse-push) == builds;
+    assert !(settings ? post-build-hook);
+    assert !builds || (uploader.backend == "server" && uploader.mode == "explicit");
+    assert uploader.pushUsers == pkgs.lib.optional builds "tghanken";
+    assert (pkgs.lib.hasInfix "export BLOOMERY_PUSH='${pushCommand}'"
+      config.home-manager.users.tghanken.home.sessionVariablesExtra)
+    == builds; true;
 in
   assert builtins.all checkHost (builtins.attrNames nixosConfigurations); {
     stockhouse-hosts = pkgs.runCommand "stockhouse-hosts" {
