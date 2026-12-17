@@ -18,6 +18,14 @@ top @ {
   inherit (lib) types mkOption mkIf mkMerge listToAttrs nameValuePair optionalAttrs optionals unique groupBy mapAttrsToList concatMap range;
   cfg = config.services.github-runner-containers;
 
+  # With a shared store the container has no nix.conf, so every client setting
+  # comes from here. The client sends max-jobs to the daemon with each build;
+  # left unset it defaults to 1 and a job builds one derivation at a time.
+  clientNixConfig = ''
+    experimental-features = nix-command flakes
+    max-jobs = ${toString cfg.maxJobs}
+  '';
+
   # GitHub refuses runners a few releases behind ("Runner version ... is deprecated and cannot
   # receive messages"), and nixpkgs disables self-update. Track nixos-unstable for the runner
   # only; bump it with `nix flake update nixpkgs-unstable` when runners go offline.
@@ -175,7 +183,7 @@ top @ {
       environment.systemPackages = optionals cfg.shareNixStore [top.config.nix.package];
       environment.variables = optionalAttrs cfg.shareNixStore {
         NIX_REMOTE = "daemon";
-        NIX_CONFIG = "experimental-features = nix-command flakes";
+        NIX_CONFIG = clientNixConfig;
       };
 
       # A local daemon also allows ordinary builds without trusting the runner.
@@ -220,7 +228,7 @@ top @ {
               NIX_REMOTE = "daemon";
               # Jobs inherit this; required because shareNixStore disables
               # container nix.conf generation (nix.enable = false).
-              NIX_CONFIG = "experimental-features = nix-command flakes";
+              NIX_CONFIG = clientNixConfig;
             };
             serviceOverrides = {
               PrivateUsers = false;
@@ -246,6 +254,14 @@ top @ {
   };
 in {
   options.services.github-runner-containers = {
+    maxJobs = mkOption {
+      type = types.either types.ints.positive (types.enum ["auto"]);
+      default = 16;
+      description = ''
+        Concurrent builds per CI job when the host store is shared. Each job's
+        client sends this to the host daemon; without it Nix uses 1.
+      '';
+    };
     enable = mkOption {
       type = types.bool;
       default = false;
