@@ -56,6 +56,14 @@
       )
       config.devShells;
   in {
-    checks = nixosChecks // diskLayoutChecks // pkgChecks // devshellChecks;
+    checks =
+      nixosChecks
+      // diskLayoutChecks
+      // pkgChecks
+      // devshellChecks
+      // import ./stockhouse.test.nix {
+        inherit pkgs;
+        inherit (self) nixosConfigurations;
+      };
   };
 }

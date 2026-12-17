@@ -1,0 +1,13 @@
+group = "HOSTS"
+
+[[requirements]]
+id = "STOCKHOUSE-CLIENT-HOSTS-001"
+title = "Authenticated cache access on all hosts"
+manual = false
+design = "design/hosts.md"
+
+[requirements.ears]
+type = "event"
+trigger = "a host is configured"
+system = "the host configuration"
+action = "enable the private cache URL and both signers, sealed OAuth with all four server endpoints, preserve existing caches and local fallback, and enable server uploads only on Hercules"
