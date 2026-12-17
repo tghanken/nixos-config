@@ -69,9 +69,14 @@ in {
   };
 
   # LM Studio models live on the unsnapshotted, unbacked-up models dataset: they are large
-  # and can always be downloaded again. `L` only creates the link if nothing is there yet.
+  # and can always be downloaded again. The dataset root stays root-owned (0755) so the gufo
+  # service's own store under it (/data/models/gufo, gufo-owned) doesn't trigger tmpfiles'
+  # "unsafe path transition" warning; per-user data lives in subdirectories. `L+` repoints the
+  # link if it exists with an older target.
   systemd.tmpfiles.rules = [
-    "L ${home}/.lmstudio/models - - - - /data/models"
+    "d /data/models 0755 root root -"
+    "d /data/models/tghanken 0755 tghanken users -"
+    "L+ ${home}/.lmstudio/models - - - - /data/models/tghanken"
   ];
 
   # Persisted across reboots, but never uploaded: anything that can be downloaded or
