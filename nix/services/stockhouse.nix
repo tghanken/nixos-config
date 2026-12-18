@@ -33,6 +33,9 @@ in {
     proxy = {
       enable = true;
       configureNix = false; # The module would force the proxy as the only cache.
+      # Ask cache.nixos.org (40) first: most lookups are upstream paths, and
+      # every lab miss is a billed object read plus latency.
+      priority = 50;
       private = {
         url = "https://lab-cache.actionable-internal.work/t/1/";
         trustedKeys = [
