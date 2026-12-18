@@ -10,11 +10,14 @@
   listen = "${proxy.address}:${toString proxy.port}";
   # The module exposes only the OAuth timeout. Set the proxy's own connect
   # and per-read timeout in its TOML, reusing the module's sealed credential.
+  # 2 s cut off NAR streams through the tunnel (first byte took about 2.3 s),
+  # so Nix got a 503 and disabled the cache for 60 s. After any failure Nix
+  # already skips the cache for 60 s, which bounds the stall when the lab is down.
   proxyConfig = (pkgs.formats.toml {}).generate "stockhouse-proxy.toml" {
     version = 1;
     inherit listen;
     inherit (proxy) priority;
-    request_timeout_secs = 2;
+    request_timeout_secs = 15;
     private = {
       inherit (proxy.private) url;
       trusted_keys = proxy.private.trustedKeys;
