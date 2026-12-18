@@ -23,7 +23,8 @@ in {
     models = {
       # docs/models/qwen4-35b-a3b.md. Thinking is on by default; requests choose reasoning_effort.
       # Sampling is left to the model card presets Gufo applies (thinking: temperature 1.0,
-      # top-p 0.95, top-k 20; non-thinking: 0.7, 0.8, 20 and presence penalty 1.5).
+      # top-p 0.95, top-k 20; non-thinking: 0.7, 0.8, 20 and presence penalty 1.5), except the
+      # repeat penalty, which the presets leave unset and we set explicitly below.
       qwen4-35b-a3b = {
         model = "qwen4-35b-a3b-q4";
         group = "chat";
@@ -42,6 +43,9 @@ in {
         # pass everything (its default turns the 11th concurrent request away) and Gufo queue it.
         concurrencyLimit = 64;
         options = {
+          # Explicit CLI settings override the provider's sampling defaults per parameter, so this
+          # applies alongside the model card presets rather than replacing them.
+          repeatPenalty = 1.05;
           # DFlash2 is the fastest mode for this model (measured here: 134 vs 97 tok/s for MTP).
           speculative = "dflash2";
           dflashModel = "${models.directory}/qwen4-35b-a3b-q4/Qwen4-35B-A3B-DFlash2-Q4_K_M.gguf";
