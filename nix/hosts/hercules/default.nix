@@ -39,7 +39,7 @@
       enable = true;
       subnet = 0;
       vcpu = 8;
-      memMiB = 16384;
+      memMiB = 8192; # Peaks near 4.4 GiB; the rest was guest page cache.
       systemDiskGiB = 64;
       workDiskGiB = 128;
       allowModelProxy = true;
