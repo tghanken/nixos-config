@@ -217,6 +217,7 @@ in {
             -drive if=virtio,format=raw,cache=none,discard=unmap,file=/dev/zvol/zroot/vm/${name} \
             ${lib.optionalString (vm.workDiskGiB != null) "-drive if=virtio,format=raw,cache=none,discard=unmap,file=/dev/zvol/zroot/vm/${name}-work"} \
             -nic tap,ifname=tap-${name},script=no,downscript=no,model=virtio-net-pci,mac=${vm.mac} \
+            -device virtio-balloon-pci,free-page-reporting=on,deflate-on-oom=on \
             -display none -vga none -serial unix:/run/${name}/serial,server=on,wait=off \
             -monitor unix:/run/${name}/monitor,server=on,wait=off "''${media[@]}"
         '';
