@@ -123,11 +123,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797486548,
-        "narHash": "sha256-nxMhPLam7lk9/qjW4F+8U84lJiPb6Nk6ksigzMq7DFs=",
+        "lastModified": 1797659809,
+        "narHash": "sha256-Z6wrNaU5Trl/umR6TKnS3HaTi/B+BWuuS+qxKKqWtl4=",
         "owner": "actionable-work",
         "repo": "bloomery",
-        "rev": "0751a3aef4f284930fe6895178343d02687c63ca",
+        "rev": "7c5a877029a1aefaaf73a3b9c9727ece41d38768",
         "type": "github"
       },
       "original": {

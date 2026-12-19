@@ -15,6 +15,7 @@
     # Services
     ../../services/github-runner.nix
     ./models.nix
+    ./bloomery-daemon.nix
   ];
 
   networking.hostId = "c1c4e9e4";
