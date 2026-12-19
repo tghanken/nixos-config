@@ -17,12 +17,17 @@
       map (entry: entry.directory)
       (config.environment.persistence.${impermanence.hostPersistPath}.directories or []);
     pushCommand = builtins.toJSON ["stockhouse" "push" "--stdin"];
-    builds = name == "hercules";
+    # Stockhouse is paused (nix/services/stockhouse.nix) until the lab cache
+    # runs on the new event log; flip with the module.
+    active = false;
+    hercules = name == "hercules";
+    builds = active && hercules;
   in
-    assert proxy.enable && !proxy.configureNix;
+    assert proxy.enable == active && !proxy.configureNix;
+    assert (config.systemd.services ? stockhouse-proxy) == active;
     assert proxy.private.url == "https://lab-cache.actionable-internal.work/t/1/";
     assert proxy.private.trustedKeys == keys;
-    assert builtins.all (key: builtins.elem key settings.trusted-public-keys) keys;
+    assert builtins.all (key: builtins.elem key settings.trusted-public-keys == active) keys;
     assert settings.fallback && settings.connect-timeout == 1 && settings.download-attempts == 1;
     assert auth.requestTimeout == 15;
     assert builtins.all (path: builtins.elem path directories == impermanence.enable)
@@ -31,14 +36,15 @@
         "https://cache.nixos.org/"
         "https://nix-community.cachix.org"
       ]
-      ++ (pkgs.lib.optionals builds [
+      ++ (pkgs.lib.optionals hercules [
         "https://cache.numtide.com"
         "https://gufo.cachix.org"
       ])
-      ++ [
+      ++ (pkgs.lib.optionals active [
         "http://127.0.0.1:8484"
-      ]);
-    assert auth.enable && auth.store.mode == "sealed";
+      ]));
+    assert builtins.elem "http://127.0.0.1:8484" settings.substituters == active;
+    assert auth.enable == active && auth.store.mode == "sealed";
     assert auth.server == "https://lab.actionable-internal.work/";
     assert auth.clientId == "stockhouse-cli";
     assert auth.scopes == ["cache:read" "cache:write"];

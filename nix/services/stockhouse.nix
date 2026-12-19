@@ -24,6 +24,11 @@
       credential.server = "${auth.configFile}";
     };
   };
+  # Paused 2026-12-19 until the lab cache runs on the new event log: the lab
+  # catalog is at its entry bound and refuses every upload. Set to false to
+  # resume; the sealed tokens and upload queue below are kept meanwhile.
+  paused = true;
+  active = !paused;
   server = "https://lab.actionable-internal.work/";
   oauth = "${server}app/oauth";
 in {
@@ -31,7 +36,7 @@ in {
 
   services.stockhouse = {
     proxy = {
-      enable = true;
+      enable = active;
       configureNix = false; # The module would force the proxy as the only cache.
       # Ask cache.nixos.org (40) first: most lookups are upstream paths, and
       # every lab miss is a billed object read plus latency.
@@ -46,7 +51,7 @@ in {
       };
     };
     auth = {
-      enable = true;
+      enable = active;
       inherit server;
       # Issuing a token waits for the cache to see the grant, which can take
       # several seconds when the server reopens an idle database.
@@ -61,7 +66,7 @@ in {
         revocation = "${oauth}/revoke";
       };
     };
-    uploader = lib.mkIf (config.networking.hostName == "hercules") {
+    uploader = lib.mkIf (active && config.networking.hostName == "hercules") {
       enable = true;
       backend = "server";
       mode = "explicit";
@@ -75,10 +80,12 @@ in {
     export BLOOMERY_PUSH='["stockhouse","push","--stdin"]'
   '';
 
-  systemd.services.stockhouse-proxy.serviceConfig.ExecStart =
-    lib.mkForce "${stockhouse.package}/bin/stockhouse proxy --config ${proxyConfig}";
+  systemd.services = lib.mkIf active {
+    stockhouse-proxy.serviceConfig.ExecStart =
+      lib.mkForce "${stockhouse.package}/bin/stockhouse proxy --config ${proxyConfig}";
+  };
 
-  nix.settings = {
+  nix.settings = lib.mkIf active {
     substituters = lib.mkAfter ["http://${listen}"];
     trusted-public-keys = proxy.private.trustedKeys;
   };
