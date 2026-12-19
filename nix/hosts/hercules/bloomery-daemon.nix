@@ -27,15 +27,17 @@
     # high limit is crossed (available falls to the low limit) and clears once every
     # signal is back past its low limit (available above the high limit) for holdDownMs.
     pressure = {
-      # I/O full avg60 sits at 15-28% for hours on this NVMe while the CPU idles, so
-      # strain only on real saturation; the old 20/10 throttled every run and wasted CPU.
-      ioFullHighPercent = 40;
-      ioFullLowPercent = 25;
+      # Disk I/O never strains: full avg60 runs 25-40% for hours under normal CI
+      # load, so strain on it held every check to one lease while the CPU idled
+      # (2026-12-19: strained for a whole 30-minute window). 100/99 is the
+      # highest the config allows; I/O is still logged in every decision.
+      ioFullHighPercent = 100;
+      ioFullLowPercent = 99;
       # Memory is the real risk: MemAvailable fell to 4.6 GiB on 2026-12-18. Strain at
-      # about 19 GiB available and clear above about 27 GiB, early enough to stop new
-      # leases before earlyoom has to act.
-      availableLowPercent = 15;
-      availableHighPercent = 22;
+      # about 12.5 GiB available (10%) and clear above about 17.5 GiB (14%); earlyoom
+      # still acts well below that.
+      availableLowPercent = 10;
+      availableHighPercent = 14;
       memorySomeHighPercent = 20;
       memorySomeLowPercent = 10;
       holdDownMs = 30000;
