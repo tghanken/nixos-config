@@ -84,6 +84,15 @@ top @ {
   hostDockerGid = config.users.groups.docker.gid or null;
   hostName = config.networking.hostName;
 
+  # Jobs lease work from the host's Bloomery admission daemon through its bind-mounted
+  # socket directory. The container shares the host's user ids (privateUsers = "no"),
+  # so the socket group only needs the host's gid inside the container.
+  admission = cfg.bloomeryDaemon;
+  useAdmission = admission.socket != null;
+  admissionDir = dirOf admission.socket;
+  admissionGid = config.users.groups.${admission.group}.gid or null;
+  admissionGroups = optionals useAdmission [admission.group];
+
   userModule = {
     users.users.${runnerUser} = {
       isSystemUser = true;
@@ -91,7 +100,7 @@ top @ {
       home = "/var/lib/github-runner";
       createHome = true;
       description = "GitHub Actions runner";
-      extraGroups = optionals cfg.dockerSocket ["docker"];
+      extraGroups = optionals cfg.dockerSocket ["docker"] ++ admissionGroups;
     };
     users.groups.${runnerUser} = {};
   };
@@ -161,6 +170,13 @@ top @ {
           hostPath = "/nix/var/nix/daemon-socket";
           isReadOnly = true;
         };
+      }
+      # The directory, not the socket: the daemon replaces its socket when it restarts.
+      // optionalAttrs useAdmission {
+        ${admissionDir} = {
+          hostPath = admissionDir;
+          isReadOnly = true;
+        };
       };
 
     config = {
@@ -201,6 +217,7 @@ top @ {
           gid = hostDockerGid;
         }
       );
+      users.groups.${admission.group} = mkIf useAdmission {gid = admissionGid;};
 
       services.github-runners = listToAttrs (
         map ({
@@ -224,12 +241,18 @@ top @ {
             replace = true;
             ephemeral = true;
             extraLabels = labels;
-            extraEnvironment = optionalAttrs cfg.shareNixStore {
-              NIX_REMOTE = "daemon";
-              # Jobs inherit this; required because shareNixStore disables
-              # container nix.conf generation (nix.enable = false).
-              NIX_CONFIG = clientNixConfig;
-            };
+            extraEnvironment =
+              optionalAttrs cfg.shareNixStore {
+                NIX_REMOTE = "daemon";
+                # Jobs inherit this; required because shareNixStore disables
+                # container nix.conf generation (nix.enable = false).
+                NIX_CONFIG = clientNixConfig;
+              }
+              // optionalAttrs useAdmission {
+                # An unreachable daemon only warns: the check runs without admission.
+                BLOOMERY_DAEMON_SOCKET = admission.socket;
+                BLOOMERY_DAEMON_PRIORITY = admission.priority;
+              };
             serviceOverrides = {
               PrivateUsers = false;
               RestrictNamespaces = false;
@@ -241,10 +264,11 @@ top @ {
               # own definitions, so Restart needs mkForce.
               Restart = lib.mkForce "always";
               RestartSec = "1min";
-              SupplementaryGroups = optionals cfg.dockerSocket ["docker"];
+              SupplementaryGroups = optionals cfg.dockerSocket ["docker"] ++ admissionGroups;
               BindPaths =
                 (optionals cfg.dockerSocket ["/var/run/docker.sock"])
-                ++ (optionals cfg.shareNixStore ["/nix/var/nix/daemon-socket"]);
+                ++ (optionals cfg.shareNixStore ["/nix/var/nix/daemon-socket"])
+                ++ (optionals useAdmission [admissionDir]);
               BindReadOnlyPaths = optionals cfg.shareNixStore ["/nix/store"];
             };
           })
@@ -266,6 +290,30 @@ in {
       type = types.bool;
       default = false;
       description = "Run GitHub Actions self-hosted runners in per-owner NixOS containers.";
+    };
+
+    bloomeryDaemon = {
+      socket = mkOption {
+        type = types.nullOr types.str;
+        default = null;
+        description = ''
+          Host path of the Bloomery admission daemon socket. When set, its
+          directory is bind-mounted into every container, the runner joins
+          `group`, and jobs get `BLOOMERY_DAEMON_SOCKET` so `bloomery check`
+          leases work from the host daemon alongside local runs.
+        '';
+        example = "/run/bloomery/daemon.sock";
+      };
+      group = mkOption {
+        type = types.str;
+        default = "bloomery";
+        description = "Host group allowed to connect to the socket; it needs a fixed gid.";
+      };
+      priority = mkOption {
+        type = types.enum ["interactive" "normal"];
+        default = "normal";
+        description = "Admission priority class for CI jobs.";
+      };
     };
 
     healthCheck = {
@@ -397,6 +445,10 @@ in {
           assertion = !cfg.dockerSocket || config.virtualisation.docker.enable;
           message = "services.github-runner-containers.dockerSocket requires virtualisation.docker.enable";
         }
+        {
+          assertion = !useAdmission || admissionGid != null;
+          message = "services.github-runner-containers.bloomeryDaemon.group needs a fixed gid on the host";
+        }
       ];
 
       age.secrets = listToAttrs (
@@ -414,5 +466,16 @@ in {
         runnersByOwner
       );
     }
+
+    # nspawn refuses to start a container whose bind-mount source is missing, so
+    # create the socket directory from its tmpfiles rule first, even on the switch
+    # that introduces it.
+    (mkIf useAdmission {
+      systemd.services = listToAttrs (map (owner:
+        nameValuePair "container@${containerNameForOwner owner}" {
+          preStart = lib.mkBefore "${config.systemd.package}/bin/systemd-tmpfiles --create --prefix=${admissionDir}";
+        })
+      owners);
+    })
   ]);
 }
