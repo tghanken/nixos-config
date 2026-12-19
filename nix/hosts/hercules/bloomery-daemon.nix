@@ -16,11 +16,19 @@
       plannerEvalWeight = 4;
       maxTotal = 64;
     };
+    # Strain limits a check to one lease and a build to one job. It starts when any
+    # high limit is crossed (available falls to the low limit) and clears once every
+    # signal is back past its low limit (available above the high limit) for holdDownMs.
     pressure = {
-      ioFullHighPercent = 20;
-      ioFullLowPercent = 10;
-      availableLowPercent = 10; # about 12.5 GiB
-      availableHighPercent = 15;
+      # I/O full avg60 sits at 15-28% for hours on this NVMe while the CPU idles, so
+      # strain only on real saturation; the old 20/10 throttled every run and wasted CPU.
+      ioFullHighPercent = 40;
+      ioFullLowPercent = 25;
+      # Memory is the real risk: MemAvailable fell to 4.6 GiB on 2026-12-18. Strain at
+      # about 19 GiB available and clear above about 27 GiB, early enough to stop new
+      # leases before earlyoom has to act.
+      availableLowPercent = 15;
+      availableHighPercent = 22;
       memorySomeHighPercent = 20;
       memorySomeLowPercent = 10;
       holdDownMs = 30000;
