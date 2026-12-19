@@ -4,7 +4,7 @@
 > every host until the lab cache runs on the new event log. The lab catalog is
 > at its entry bound and refuses every upload. To resume, set `paused = false` in
 > `stockhouse.nix` and `active = true` in `nix/checks/stockhouse.test.nix`.
-> Sealed tokens and the upload queue stay on disk meanwhile.
+> Sealed tokens and the upload queue stay in the persist volume meanwhile.
 
 Run `sudo stockhouse-auth login --device` once per host, approve with MFA
 in the browser, then run `sudo stockhouse-auth status`. Each host seals its

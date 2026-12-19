@@ -91,7 +91,9 @@ in {
   };
 
   # Keep the sealing key, sealed tokens and upload queue across root rollback.
-  environment.persistence.${impermanence.hostPersistPath}.directories = lib.mkIf impermanence.enable [
+  # While paused the directories are not mounted, but their contents stay in
+  # the persist volume for resuming (and no dir names the missing user).
+  environment.persistence.${impermanence.hostPersistPath}.directories = lib.mkIf (active && impermanence.enable) [
     {
       directory = "/etc/stockhouse";
       mode = "0700";

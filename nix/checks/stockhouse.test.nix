@@ -30,7 +30,7 @@
     assert builtins.all (key: builtins.elem key settings.trusted-public-keys == active) keys;
     assert settings.fallback && settings.connect-timeout == 1 && settings.download-attempts == 1;
     assert auth.requestTimeout == 15;
-    assert builtins.all (path: builtins.elem path directories == impermanence.enable)
+    assert builtins.all (path: builtins.elem path directories == (active && impermanence.enable))
     ["/etc/stockhouse" "/var/lib/stockhouse"];
     assert builtins.all (url: builtins.elem url settings.substituters) ([
         "https://cache.nixos.org/"
