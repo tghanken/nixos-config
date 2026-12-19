@@ -46,3 +46,15 @@ type = "optional"
 feature = "shareNixStore"
 system = "runner service"
 action = "mount the host Nix store and nix-daemon socket read-only, disable the container-local Nix daemon, and point jobs at the host daemon"
+
+[[requirements]]
+id = "RUNNER-REGISTRATION-CONTAINERS-005"
+title = "CI jobs share the host admission daemon"
+manual = false
+design = "design/registration.md"
+
+[requirements.ears]
+type = "optional"
+feature = "bloomeryDaemon.socket"
+system = "runner service"
+action = "run one host Bloomery admission daemon whose socket only its fixed-gid group may use, bind-mount the socket directory read-only into every runner container, give the runner that group, and point jobs at the socket with normal priority"

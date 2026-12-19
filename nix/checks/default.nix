@@ -61,6 +61,10 @@
       // diskLayoutChecks
       // pkgChecks
       // devshellChecks
+      // import ./bloomery-daemon.test.nix {
+        inherit pkgs;
+        inherit (self) nixosConfigurations;
+      }
       // import ./stockhouse.test.nix {
         inherit pkgs;
         inherit (self) nixosConfigurations;
