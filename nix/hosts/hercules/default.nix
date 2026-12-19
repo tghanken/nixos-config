@@ -94,4 +94,7 @@
     ];
     extraLabels = ["nixos"];
   };
+
+  # Lets agent sessions read system-service logs (the Bloomery daemon) without sudo.
+  users.users.tghanken.extraGroups = ["systemd-journal"];
 }
