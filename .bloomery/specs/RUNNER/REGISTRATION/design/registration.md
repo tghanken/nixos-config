@@ -25,3 +25,14 @@ With `shareNixStore` (default), containers bind-mount the host `/nix/store`
 and the host nix-daemon socket read-only, run with `nix.enable = false` and
 `NIX_REMOTE=daemon`, so jobs reuse host builds instead of fighting over a
 container-local daemon on the shared socket.
+
+With `bloomeryDaemon.socket` set (hercules), CI jobs lease Nix evaluations and
+builds from the host's Bloomery admission daemon, the same one local checks
+use, so CI and local runs share one set of machine caps. The daemon is a system
+service under its own user. Its socket is mode 0660 in the persistent
+`/run/bloomery` directory, group `bloomery` with a fixed gid. Each container
+bind-mounts the directory read-only, not the socket, so a daemon restart that
+replaces the socket stays visible. Containers share host user ids, so the
+container defines the group with the host's gid and the runner joins it. Jobs
+get `BLOOMERY_DAEMON_SOCKET` and `BLOOMERY_DAEMON_PRIORITY=normal`. A daemon
+that is down only makes a check warn and run without admission.
