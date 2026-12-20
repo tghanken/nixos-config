@@ -28,7 +28,8 @@ in {
       qwen4-35b-a3b = {
         model = "qwen4-35b-a3b-q4";
         group = "chat";
-        preload = true;
+        preload = false;
+        ttl = 900; # Release shared RAM after 15 idle minutes.
         # Disk tier for the prompt cache: conversations survive restarts, RAM eviction and swaps to
         # other chat models. gufo writes each conversation's latest checkpoint during idle time;
         # the cap bounds the space, and requests can opt out with `cache_persist: false`.
