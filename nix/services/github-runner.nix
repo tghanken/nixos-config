@@ -21,9 +21,11 @@ top @ {
   # With a shared store the container has no nix.conf, so every client setting
   # comes from here. The client sends max-jobs to the daemon with each build;
   # left unset it defaults to 1 and a job builds one derivation at a time.
+  # eval-cores = 0 evaluates on every core, as the host does; unset, it uses one.
   clientNixConfig = ''
     experimental-features = nix-command flakes
     max-jobs = ${toString cfg.maxJobs}
+    eval-cores = 0
   '';
 
   # GitHub refuses runners a few releases behind ("Runner version ... is deprecated and cannot
