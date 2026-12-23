@@ -24,10 +24,10 @@
       credential.server = "${auth.configFile}";
     };
   };
-  # Paused 2026-12-19 until the lab cache runs on the new event log: the lab
-  # catalog is at its entry bound and refuses every upload. Set to false to
-  # resume; the sealed tokens and upload queue below are kept meanwhile.
-  paused = true;
+  # Set to true to switch the proxy, sign-in and uploader off on every host
+  # (with `active` in nix/checks/stockhouse.test.nix); the sealed tokens and
+  # upload queue below are kept meanwhile.
+  paused = false;
   active = !paused;
   server = "https://lab.actionable-internal.work/";
   oauth = "${server}app/oauth";
