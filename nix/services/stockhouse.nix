@@ -31,6 +31,16 @@
   active = !paused;
   server = "https://lab.actionable-internal.work/";
   oauth = "${server}app/oauth";
+  # Guests on this host that serve a name over TLS from their own authority
+  # (features.vms, only where lab-vm.nix is imported). Only the services that
+  # talk to the cache trust it, never the system.
+  guestRoots =
+    map (vm: vm.hostRootCert)
+    (lib.filter (vm: vm.enable && vm.hostNames != [] && vm.hasHostRootCert)
+      (lib.attrValues (config.features.vms or {})));
+  trust = lib.mkIf (guestRoots != []) {
+    SSL_CERT_FILE = "${pkgs.cacert.override {extraCertificateFiles = guestRoots;}}/etc/ssl/certs/ca-bundle.crt";
+  };
 in {
   imports = [inputs.stockhouse.nixosModules.default];
 
@@ -80,10 +90,17 @@ in {
     export BLOOMERY_PUSH='["stockhouse","push","--stdin"]'
   '';
 
-  systemd.services = lib.mkIf active {
-    stockhouse-proxy.serviceConfig.ExecStart =
-      lib.mkForce "${stockhouse.package}/bin/stockhouse proxy --config ${proxyConfig}";
-  };
+  systemd.services = lib.mkIf active (lib.mkMerge [
+    {
+      stockhouse-proxy = {
+        environment = trust;
+        serviceConfig.ExecStart =
+          lib.mkForce "${stockhouse.package}/bin/stockhouse proxy --config ${proxyConfig}";
+      };
+    }
+    (lib.mkIf stockhouse.uploader.enable {stockhouse-uploader.environment = trust;})
+    (lib.mkIf stockhouse.lease.enable {stockhouse-lease.environment = trust;})
+  ]);
 
   nix.settings = lib.mkIf active {
     substituters = lib.mkAfter ["http://${listen}"];

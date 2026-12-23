@@ -174,7 +174,8 @@ and deploy a corrected configuration before rebooting again.
 Each bridge has one tap. Only lab enables `allowModelProxy` and can initiate
 a host connection to `http://10.77.0.1:8080/v1`. Treat lab as a trusted model
 client. Host OUTPUT permits SSH to either guest from root and the primary
-account (including ProxyJump), plus model replies to lab. Runner users are
+account (including ProxyJump), plus model replies to lab. A guest's declared
+`hostPorts` admit only the `stockhouse` user. Runner users are
 blocked, assuming jobs cannot elevate to host root.
 
 Only guest IPv4 internet traffic through the configured uplink is masqueraded.
@@ -185,7 +186,8 @@ can be forwarded into a bridge. Inspect `nft list table inet vm_lab` and
 `nft list table inet vm_web` as root after first start.
 
 Run `bash nix/checks/vm-network.sh` from the repo root on Linux with user
-namespaces, iproute2, util-linux, Python 3 and socat. It loads the built
+namespaces and subordinate IDs, iproute2, util-linux, Python 3 and socat, on a
+host with the `stockhouse` user. It loads the built
 units’ nftables rules in isolated namespaces with a simulated uplink.
 
 ## Check GPU headroom

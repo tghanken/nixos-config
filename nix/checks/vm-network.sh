@@ -3,9 +3,13 @@
 set -euo pipefail
 host=$(timeout 600 nix build --no-link --print-out-paths .#nixosConfigurations.hercules.config.system.build.toplevel)
 
+port_rules=$(timeout 600 nix build --no-link --print-out-paths .#checks.x86_64-linux.local-route)/lab.nft
+client=$(id -u stockhouse)
+
 # PID namespace teardown also cleans up the listeners and their network namespaces.
-timeout 30 unshare -Urnpf --mount-proc bash -seu -- "$host" <<'TEST'
-host=$1
+# Subordinate IDs let the probes run as other users.
+timeout 30 unshare -Urnpf --map-auto --mount-proc bash -seu -- "$host" "$port_rules" "$client" <<'TEST'
+host=$1 port_rules=$2 client=$3
 echo 1 >/proc/sys/net/ipv4/ip_forward
 declare -A nodes
 add_node() {
@@ -53,10 +57,11 @@ if gateway_arp web 10.77.0.1 || gateway_arp lab 10.77.1.1; then
 fi
 
 probe() {
-  local expected=$1 source=$2 address=$3 port=${4:-22}
+  local expected=$1 source=$2 address=$3 port=${4:-22} user=${5:-}
   local -a run=()
   if [[ $source != host ]]; then run=(nsenter -t "${nodes[$source]}" -n); fi
-  echo "$source -> $address:$port ($expected)"
+  if [[ -n $user ]]; then run+=(setpriv --reuid="$user" --regid="$user" --clear-groups); fi
+  echo "$source${user:+ as $user} -> $address:$port ($expected)"
   "${run[@]}" python3 - "$address" "$port" "$expected" <<'PY'
 import socket, sys
 address, port, expected = sys.argv[1:]
@@ -90,4 +95,15 @@ probe allow host 10.77.0.2
 probe allow host 10.77.1.2
 probe allow lab 203.0.113.1
 probe allow web 203.0.113.1
+
+# The cache's local route: with its port declared, only the stockhouse user
+# reaches it.
+nsenter -t "${nodes[lab]}" -n socat TCP4-LISTEN:443,reuseaddr,fork EXEC:cat &
+"$host/sw/bin/nft" -f "$port_rules"
+sleep 0.2
+probe allow host 10.77.0.2 443 "$client"
+probe drop host 10.77.0.2 443 1000
+probe drop host 10.77.0.2 443
+probe drop web 10.77.0.2 443
+probe allow host 10.77.0.2
 TEST
