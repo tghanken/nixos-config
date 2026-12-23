@@ -17,9 +17,8 @@
       map (entry: entry.directory)
       (config.environment.persistence.${impermanence.hostPersistPath}.directories or []);
     pushCommand = builtins.toJSON ["stockhouse" "push" "--stdin"];
-    # Stockhouse is paused (nix/services/stockhouse.nix) until the lab cache
-    # runs on the new event log; flip with the module.
-    active = false;
+    # `false` while `paused` is set in nix/services/stockhouse.nix.
+    active = true;
     hercules = name == "hercules";
     builds = active && hercules;
   in
