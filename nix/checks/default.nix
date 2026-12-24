@@ -65,6 +65,10 @@
         inherit pkgs;
         inherit (self) nixosConfigurations;
       }
+      // import ./local-route.test.nix {
+        inherit pkgs;
+        inherit (self) nixosConfigurations;
+      }
       // import ./stockhouse.test.nix {
         inherit pkgs;
         inherit (self) nixosConfigurations;

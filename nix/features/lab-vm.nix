@@ -32,7 +32,7 @@
       table inet vm_${name} {
         chain input {
           type filter hook input priority -10; policy accept;
-          ${lib.optionalString vm.allowModelProxy ''iifname "br-${name}" ip saddr ${vm.guest} ip daddr ${vm.host} tcp dport ${proxyPort} accept''}
+          ${lib.optionalString vm.allowModelProxy ''iifname "br-${name}" ip saddr ${vm.guest} ip daddr ${vm.host} tcp dport ${proxyPort} accept''}${lib.concatMapStrings (port: "\n    iifname \"br-${name}\" ip saddr ${vm.guest} tcp sport ${toString port} ct state established accept") vm.hostPorts}
           iifname "br-${name}" ip saddr ${vm.guest} tcp sport 22 ct state established accept
           iifname "br-${name}" drop
         }
@@ -47,7 +47,7 @@
         chain output {
           type filter hook output priority -10; policy accept;
           ${lib.optionalString vm.allowModelProxy ''ip daddr ${vm.guest} tcp sport ${proxyPort} ct direction reply ct state established accept''}
-          ip daddr ${vm.guest} tcp dport 22 meta skuid { 0, "${config.services.impermanence.user}" } accept
+          ip daddr ${vm.guest} tcp dport 22 meta skuid { 0, "${config.services.impermanence.user}" } accept${lib.concatMapStrings (port: "\n    ip daddr ${vm.guest} tcp dport ${toString port} meta skuid \"stockhouse\" accept") vm.hostPorts}
           ip daddr ${vm.guest} drop
           oifname "br-${name}" drop
         }
@@ -61,7 +61,7 @@ in {
     };
     vms = mkOption {
       default = {};
-      type = types.attrsOf (types.submodule {
+      type = types.attrsOf (types.submodule ({options, ...}: {
         options = {
           enable = lib.mkEnableOption "persistent QEMU guest";
           vcpu = mkOption {type = types.ints.positive;};
@@ -76,8 +76,35 @@ in {
             description = "Third octet of 10.77.x.0/30 (host .1, guest .2).";
           };
           allowModelProxy = lib.mkEnableOption "access to the local model proxy";
+          hostPorts = mkOption {
+            type = types.listOf types.port;
+            default = [];
+            description = "TCP ports of the guest that the stockhouse user may connect to.";
+          };
+          hostNames = mkOption {
+            type = types.listOf types.str;
+            default = [];
+            description = ''
+              Names the host resolves to the guest's bridge address, to reach a
+              service there directly. No fallback: remove the name to go back.
+              Needs hostRootCert.
+            '';
+          };
+          hostRootCert = mkOption {
+            type = types.path;
+            description = ''
+              The public root certificate of the guest's private authority. Only
+              the Stockhouse services that talk to the cache trust it.
+            '';
+          };
+          hasHostRootCert = mkOption {
+            type = types.bool;
+            internal = true;
+            readOnly = true;
+            default = options.hostRootCert.isDefined;
+          };
         };
-      });
+      }));
     };
   };
 
@@ -90,6 +117,15 @@ in {
       {
         assertion = lib.length subnets == lib.length (lib.unique subnets);
         message = "Each enabled VM needs its own subnet.";
+      }
+      {
+        assertion = lib.all (vm: vm.hostNames == [] || vm.hasHostRootCert) (lib.attrValues vms);
+        message = "features.vms.<name>.hostNames needs hostRootCert, the guest's public root certificate.";
+      }
+      {
+        # The port rules name the user; without it they would not load and the guest would not start.
+        assertion = lib.all (vm: vm.hostPorts == []) (lib.attrValues vms) || config.users.users ? stockhouse;
+        message = "features.vms.<name>.hostPorts needs the stockhouse user.";
       }
     ];
 
@@ -149,6 +185,8 @@ in {
         internalInterfaces = lib.mapAttrsToList (name: _: "br-${name}") vms;
       };
     };
+
+    networking.hosts = lib.mapAttrs' (_: vm: lib.nameValuePair vm.guest vm.hostNames) (lib.filterAttrs (_: vm: vm.hostNames != []) vms);
 
     services.localModels.bridges =
       lib.mapAttrs' (name: vm: lib.nameValuePair "br-${name}" vm.host)

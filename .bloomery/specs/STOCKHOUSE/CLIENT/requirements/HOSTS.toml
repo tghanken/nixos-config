@@ -11,3 +11,15 @@ type = "event"
 trigger = "a host is configured"
 system = "the host configuration"
 action = "enable the private cache URL and both signers, sealed OAuth with all four server endpoints, preserve existing caches and local fallback, and enable explicit server uploads via Bloomery for the interactive user only on Hercules"
+
+[[requirements]]
+id = "STOCKHOUSE-CLIENT-HOSTS-002"
+title = "Local route from Hercules to the cache guest"
+manual = false
+design = "design/hosts.md"
+
+[requirements.ears]
+type = "state"
+state = "a guest of Hercules may declare host ports, host names and a root certificate"
+system = "the host configuration"
+action = "permit only the stockhouse user to connect to exactly the declared guest TCP ports, resolve exactly the declared names, which are the private cache name, to the guest bridge address, require the root certificate for them, trust it only in the Stockhouse proxy, uploader and lease services, and change nothing when none are declared"

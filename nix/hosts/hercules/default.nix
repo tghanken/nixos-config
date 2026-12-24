@@ -44,6 +44,11 @@
       systemDiskGiB = 64;
       workDiskGiB = 128;
       allowModelProxy = true;
+      # The cache's TLS listener for this host, once the guest serves it. First the
+      # port (restarts the guest), then, when it answers, the name and its root:
+      # hostPorts = [443];
+      # hostNames = ["lab-cache.actionable-internal.work"];
+      # hostRootCert = ./lab-root.crt;
     };
     web = {
       enable = true;
