@@ -4,12 +4,14 @@ set -euo pipefail
 host=$(timeout 600 nix build --no-link --print-out-paths .#nixosConfigurations.hercules.config.system.build.toplevel)
 
 port_rules=$(timeout 600 nix build --no-link --print-out-paths .#checks.x86_64-linux.local-route)/lab.nft
+browser=$(timeout 600 nix build --no-link --print-out-paths .#checks.x86_64-linux.lab-private-browser)
 client=$(id -u stockhouse)
+desktop=$(id -u tghanken)
 
 # PID namespace teardown also cleans up the listeners and their network namespaces.
 # Subordinate IDs let the probes run as other users.
-timeout 30 unshare -Urnpf --map-auto --mount-proc bash -seu -- "$host" "$port_rules" "$client" <<'TEST'
-host=$1 port_rules=$2 client=$3
+timeout 30 unshare -Urnpf --map-auto --mount-proc bash -seu -- "$host" "$port_rules" "$client" "$browser" "$desktop" <<'TEST'
+host=$1 port_rules=$2 client=$3 browser=$4 desktop=$5
 echo 1 >/proc/sys/net/ipv4/ip_forward
 declare -A nodes
 add_node() {
@@ -99,11 +101,31 @@ probe allow web 203.0.113.1
 # The cache's local route: with its port declared, only the stockhouse user
 # reaches it.
 nsenter -t "${nodes[lab]}" -n socat TCP4-LISTEN:443,reuseaddr,fork EXEC:cat &
+nsenter -t "${nodes[web]}" -n socat TCP4-LISTEN:443,reuseaddr,fork EXEC:cat &
+nsenter -t "${nodes[lab]}" -n socat TCP4-LISTEN:8443,reuseaddr,fork EXEC:cat &
 "$host/sw/bin/nft" -f "$port_rules"
 sleep 0.2
 probe allow host 10.77.0.2 443 "$client"
-probe drop host 10.77.0.2 443 1000
+probe drop host 10.77.0.2 443 "$desktop"
 probe drop host 10.77.0.2 443
 probe drop web 10.77.0.2 443
 probe allow host 10.77.0.2
+
+# Exercise both transactions of lab-private-browser against a running guest.
+"$host/sw/bin/nft" -f "$browser/closed.nft"
+probe drop host 10.77.0.2 443 "$desktop"
+"$host/sw/bin/nft" -f "$browser/open.nft"
+probe allow host 10.77.0.2 443 "$desktop"
+probe drop host 10.77.0.2 443 "$client"
+probe drop host 10.77.0.2 443
+probe drop host 10.77.0.2 443 65534
+probe drop host 10.77.0.2 8443 "$desktop"
+probe drop host 10.77.1.2 443 "$desktop"
+probe drop web 10.77.0.2 443
+probe drop uplink 10.77.0.2 443
+"$host/sw/bin/nft" -f "$browser/closed.nft"
+probe drop host 10.77.0.2 443 "$desktop"
+probe drop host 10.77.0.2 443 "$client"
+probe allow host 10.77.0.2
+probe allow lab 10.77.0.1 8080
 TEST

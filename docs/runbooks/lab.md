@@ -190,6 +190,111 @@ namespaces and subordinate IDs, iproute2, util-linux, Python 3 and socat, on a
 host with the `stockhouse` user. It loads the built
 units’ nftables rules in isolated namespaces with a simulated uplink.
 
+## Shared lab client
+
+The ordinary Hercules build still selects the pilot client. For the
+[shared lab procedure](https://github.com/actionable-work/hammerworks-deploy/blob/f6d7234aa089abe11877912b1349596c1541bd26/hosts/lab/shared/README.md),
+build the two optional systems from the same reviewed checkout.
+
+```sh
+verify=$(nix build --no-link --print-out-paths .#hercules-lab-verify)
+shared=$(nix build --no-link --print-out-paths .#hercules-lab-shared)
+printf 'Verify %s\nShared %s\n' "$verify" "$shared"
+```
+
+Building either system leaves the host alone. Get approval before each
+switch. Check the dry activation plan against the **running** generation.
+Stop if either VM, its bridge or its disks would be restarted or changed.
+Do not follow the guest installation or restart steps above for a client
+change. Both systems omit unattended upgrades to prevent a return to the
+pilot client. Plan manual updates to the selected package until the fleet
+defaults change.
+
+### Before the first proof
+
+1. Confirm the existing persisted sealed key, store and queue are present.
+   Neither package creates a replacement key. Keep the lab guest's
+   `hostPorts`, `hostNames` and `hostRootCert` unset.
+2. During the approved window pause automatic upgrades, builds and push
+   producers. Set `BLOOMERY_PUSH=0` in existing shells. Stop the push
+   socket, uploader, lease timers (including the switch timer), lease
+   service and proxy. Wait for in-flight jobs to finish. Do not clear the
+   queue or reuse the pilot grant.
+3. Select **hercules-lab-verify**. Confirm the above jobs are inactive,
+   the proxy is stopped and the running VM identities have not changed.
+   Regular Nix builds keep their direct caches and omit the local proxy.
+
+### Private browser visits
+
+The desktop account can reach `10.77.0.2:443` on `br-lab` only during a
+manual visit. This includes **all processes running as tghanken**. Close
+unrelated sessions and tools first. The exception requires a running lab
+and does not start the VM. Keep the cache, ordinary sign-in, Google and
+owner confirmation at `/app/members` on their usual public routes.
+
+Use a dedicated [Chromium profile](https://chromium.googlesource.com/chromium/src/+/main/docs/user_data_dir.md)
+for one person throughout the procedure. As the desktop user choose a fresh
+directory, keep it private and reuse it for that person's visits. For
+ordinary Access and sign-in use
+
+```sh
+profile=$(mktemp -d "$XDG_RUNTIME_DIR/lab-browser.XXXXXXXX")
+chromium --user-data-dir="$profile" https://lab.actionable-internal.work/
+```
+
+Fully quit that browser between routes. A running process can ignore new
+command line options. For a private visit, start the unit and map just the
+lab name in that same profile. Leave system DNS, CA trust and the tunnel
+unchanged.
+
+```sh
+(
+  set -eu
+  sudo systemctl start lab-private-browser.service
+  trap 'sudo systemctl stop lab-private-browser.service' EXIT
+  chromium --user-data-dir="$profile" \
+    --host-resolver-rules="MAP lab.actionable-internal.work 10.77.0.2" \
+    https://lab.actionable-internal.work/app/operator/pilot
+)
+```
+
+Use the approved enrollment or recovery path instead for those visits.
+Check the browser's actual peer and the valid certificate for the HTTPS
+name before entering anything. Stop on an unexpected peer, certificate
+warning or stale sign-in. Never export session data. Quit Chromium when
+finished. The shell requests closure on exit. After every visit, including
+a crash or an interrupted shell, confirm the unit is inactive and
+`sudo nft list table inet vm_lab` again blocks private HTTPS. If necessary,
+run `sudo systemctl stop lab-private-browser.service`. If closure fails,
+halt visits, reapply the original table with
+`sudo nft -f /etc/lab-private-browser/closed.nft` and check it again.
+Resolve any failure before continuing. A host stop or restart of
+`lab.service` closes the exception. Rebooting inside the guest or
+resetting it from the monitor can keep the QEMU process alive. Before
+any reboot or reset, stop the browser unit and verify the closed table.
+Return to the same profile without the mapping for normal Access. Sign
+out and discard the private profile after the procedure.
+
+### Accept the shared client
+
+When the deployment procedure allows serving, start only
+`stockhouse-proxy.service`. Use `sudo stockhouse-auth login --device` on
+Hercules, approve the organization 1 grant with MFA and check
+`sudo stockhouse-auth status`. The browser and client use the four
+`/app/oauth/1/` endpoints. Require a signed copy of a retained closure
+from the explicit loopback proxy into a new empty store. For each copy
+trust only the original cache signers, require signatures and disable
+other substituters and fallback. Compare hashes and references. Repeat after the
+coordinated server restart with a second empty store.
+
+Keep uploads off until the owner accepts both copies and the server checks.
+After separate approval select **hercules-lab-shared**. This can immediately
+renew leases and resume queued work. Verify normal substitution, log back
+in for push group membership, test one small v2 upload and confirm its
+signed copy in a third empty store. If a check fails, keep producers
+paused and follow the deployment procedure. Rolling the client back to
+the pilot cannot undo published server data.
+
 ## Check GPU headroom
 
 On hercules check `gufo diagnose` and start this sampler before loading

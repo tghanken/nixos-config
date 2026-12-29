@@ -25,7 +25,13 @@
 
   # Independent hooks run before Docker, Tailscale and the iptables filter.
   # Replace the rules atomically and leave them in place across unit stops.
-  rules = name: vm:
+  rules = name: vm: browser: let
+    # Only the manual Hercules browser unit uses the open variant. Keep
+    # the guest's own pre-start file identical across profile changes.
+    desktop = config.services.impermanence.user;
+    request = lib.optionalString browser "\n    oifname \"br-${name}\" ip saddr ${vm.host} ip daddr ${vm.guest} tcp dport 443 meta skuid \"${desktop}\" ct direction original ct state { new, established } accept";
+    reply = lib.optionalString browser "\n    iifname \"br-${name}\" ip saddr ${vm.guest} ip daddr ${vm.host} tcp sport 443 ct direction reply ct state established accept";
+  in
     pkgs.writeText "${name}.nft" ''
       table inet vm_${name}
       flush table inet vm_${name}
@@ -33,7 +39,7 @@
         chain input {
           type filter hook input priority -10; policy accept;
           ${lib.optionalString vm.allowModelProxy ''iifname "br-${name}" ip saddr ${vm.guest} ip daddr ${vm.host} tcp dport ${proxyPort} accept''}${lib.concatMapStrings (port: "\n    iifname \"br-${name}\" ip saddr ${vm.guest} tcp sport ${toString port} ct state established accept") vm.hostPorts}
-          iifname "br-${name}" ip saddr ${vm.guest} tcp sport 22 ct state established accept
+          iifname "br-${name}" ip saddr ${vm.guest} tcp sport 22 ct state established accept${reply}
           iifname "br-${name}" drop
         }
         chain forward {
@@ -47,7 +53,7 @@
         chain output {
           type filter hook output priority -10; policy accept;
           ${lib.optionalString vm.allowModelProxy ''ip daddr ${vm.guest} tcp sport ${proxyPort} ct direction reply ct state established accept''}
-          ip daddr ${vm.guest} tcp dport 22 meta skuid { 0, "${config.services.impermanence.user}" } accept${lib.concatMapStrings (port: "\n    ip daddr ${vm.guest} tcp dport ${toString port} meta skuid \"stockhouse\" accept") vm.hostPorts}
+          ip daddr ${vm.guest} tcp dport 22 meta skuid { 0, "${desktop}" } accept${lib.concatMapStrings (port: "\n    ip daddr ${vm.guest} tcp dport ${toString port} meta skuid \"stockhouse\" accept") vm.hostPorts}${request}
           ip daddr ${vm.guest} drop
           oifname "br-${name}" drop
         }
@@ -214,6 +220,11 @@ in {
       vms;
     environment.systemPackages = [pkgs.nftables pkgs.socat];
 
+    system.build = lib.mkIf (vms ? lab) {
+      labBrowserOpen = rules "lab" vms.lab true;
+      labBrowserClosed = rules "lab" vms.lab false;
+    };
+
     systemd.services =
       lib.mapAttrs (name: vm: {
         description = "QEMU guest ${name}";
@@ -228,7 +239,7 @@ in {
           User = name;
           RuntimeDirectory = name;
           RuntimeDirectoryMode = "0700";
-          ExecStartPre = "+${pkgs.nftables}/bin/nft -f ${rules name vm}";
+          ExecStartPre = "+${pkgs.nftables}/bin/nft -f ${rules name vm false}";
           Restart = "on-failure";
           RestartSec = 10;
           TimeoutStopSec = 90;
