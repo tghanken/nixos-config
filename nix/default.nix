@@ -2,6 +2,7 @@
   imports = [
     ./apps
     ./hosts
+    ./lab-client.nix
     ./devshells
     ./formatter
     ./packages

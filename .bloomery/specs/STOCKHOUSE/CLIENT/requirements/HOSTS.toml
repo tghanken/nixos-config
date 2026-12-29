@@ -23,3 +23,39 @@ type = "state"
 state = "a guest of Hercules may declare host ports, host names and a root certificate"
 system = "the host configuration"
 action = "permit only the stockhouse user to connect to exactly the declared guest TCP ports, resolve exactly the declared names, which are the private cache name, to the guest bridge address, require the root certificate for them, trust it only in the Stockhouse proxy, uploader and lease services, and change nothing when none are declared"
+
+[[requirements]]
+id = "STOCKHOUSE-CLIENT-HOSTS-003"
+title = "Organization 1 client for the shared lab"
+manual = false
+design = "design/hosts.md"
+
+[requirements.ears]
+type = "event"
+trigger = "the operator selects a shared lab client package for Hercules"
+system = "the host configuration"
+action = "scope all four OAuth endpoints to organization 1, keep the private cache URL, signers and existing sealed store, select server protocol v2 and prevent automatic upgrades back to the pilot client"
+
+[[requirements]]
+id = "STOCKHOUSE-CLIENT-HOSTS-004"
+title = "Explicit substitution before uploads resume"
+manual = false
+design = "design/hosts.md"
+
+[requirements.ears]
+type = "state"
+state = "Hercules uses the verification package"
+system = "the host configuration"
+action = "keep the proxy manual and out of the default substituters, omit uploads, push access and every automatic lease renewal including activation, and restore them only in the shared client package"
+
+[[requirements]]
+id = "STOCKHOUSE-CLIENT-HOSTS-005"
+title = "Temporary private browser route"
+manual = false
+design = "design/hosts.md"
+
+[requirements.ears]
+type = "event"
+trigger = "an operator starts private browser access on a shared lab client"
+system = "the host configuration"
+action = "require the running lab, allow only the desktop account to reach its private HTTPS port, restore the original policy on manual stop, host stop or restart of the lab service or QEMU exit, reject a conflicting local cache route and preserve both guest units, host name resolution and system trust"

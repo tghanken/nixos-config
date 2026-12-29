@@ -1,5 +1,8 @@
 # Stockhouse on every host
 
+For the organization 1 move use the [shared lab client](../../docs/runbooks/lab.md#shared-lab-client)
+procedure on Hercules. The defaults below describe the ordinary fleet.
+
 Run `sudo stockhouse-auth login --device` once per host, approve with MFA
 in the browser, then run `sudo stockhouse-auth status`. Each host seals its
 own tokens. On hosts with impermanence, the key and state survive rollback.

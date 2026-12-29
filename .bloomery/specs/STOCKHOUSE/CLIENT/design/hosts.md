@@ -21,3 +21,21 @@ public root. Only the Stockhouse proxy, uploader and lease services trust it,
 together with the public roots; the system trust store does not change.
 Clients keep their URL and verify the certificate for that name. There is no
 automatic fallback: removing the name restores the public route.
+
+## Shared lab
+
+The ordinary host definitions stay on the pilot. Two explicit Hercules
+packages select the organization 1 client. Verification keeps the proxy
+manual and turns off upload and lease activity. The shared client resumes
+those jobs after acceptance. Both use the existing sealed store, select
+the four organization 1 OAuth paths and pin uploads to v2. Neither runs
+the upgrade timer that would select the ordinary host again.
+
+Both packages provide a manual browser unit for private visits. It uses the
+running lab bridge and replaces only its filter table. Host startup of
+the lab service and browser unit shutdown both install the original policy.
+An in-guest reboot can leave QEMU running. Close the exception before
+rebooting or resetting the guest. The exception belongs to
+the desktop UID for the duration of a visit. Name resolution and TLS
+verification stay with the browser. See the
+[operator steps](../../../../../docs/runbooks/lab.md#shared-lab-client).
