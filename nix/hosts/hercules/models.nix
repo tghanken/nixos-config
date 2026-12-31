@@ -101,16 +101,16 @@ in {
         ttl = 900;
         concurrencyLimit = 64;
         options = {
-          # As many sessions and as much context as Qwen4. The package's preset has 4 sessions, but
-          # Gufo sizes the pool from these options. Every session's full context is reserved at
-          # load: by the package card (21.8 GiB at 4 x 64K, 54.4 GiB at 4 x 512K) about 54 GiB.
-          sessions = 8;
+          # As much context as Qwen4, with as many sessions as fit. Every session's full context is
+          # reserved at load. Measured here: 18 GiB for each 256K besides 18 GiB for the model, so
+          # 3 sessions hold 72 GiB of the GPU's 80 and 4 fail to load, also with Qwen4 unloaded.
+          sessions = 3;
           context = 262144;
           maxPending = 64;
           maxTokens = 32768;
           # Loom reports no progress during a prompt, so this must outlast the longest one. At
-          # about 600 tok/s, 256K tokens take 7.5 minutes, and eight such prompts at once an hour.
-          stallTimeoutMs = 3900000;
+          # about 600 tok/s, 256K tokens take 7.5 minutes, and three such prompts at once 23.
+          stallTimeoutMs = 1800000;
         };
       };
 
