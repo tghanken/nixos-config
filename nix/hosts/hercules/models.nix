@@ -65,9 +65,9 @@ in {
 
           # Throughput for the coding factory: requests computed at once. Each session reserves its
           # full context whether used or not, about 23 GiB per million tokens (sessions x context),
-          # so 6 x 256K holds ~35 GiB. Measured here at 8 x 128K: 1 to 8 parallel requests raised
+          # so 8 x 256K holds ~48 GiB. Measured here at 8 x 128K: 1 to 8 parallel requests raised
           # total throughput ~1.7x, most of it by 4. Set the factory's concurrency cap to match.
-          sessions = 6;
+          sessions = 8;
           context = 262144;
           # Requests beyond the sessions wait here instead of failing with 429.
           maxPending = 64;
@@ -101,16 +101,15 @@ in {
         ttl = 900;
         concurrencyLimit = 64;
         options = {
-          # The package's own limit is 4 sessions. Every session's full context is reserved at
-          # load: the package card measures 21.8 GiB at 4 x 64K and 54.4 GiB at 4 x 512K, the
-          # package's limit. That is about what Qwen4 holds with its sessions, and only one of them
-          # is loaded at a time.
-          sessions = 4;
-          context = 524288;
+          # As many sessions and as much context as Qwen4. The package's preset has 4 sessions, but
+          # Gufo sizes the pool from these options. Every session's full context is reserved at
+          # load: by the package card (21.8 GiB at 4 x 64K, 54.4 GiB at 4 x 512K) about 54 GiB.
+          sessions = 8;
+          context = 262144;
           maxPending = 64;
           maxTokens = 32768;
           # Loom reports no progress during a prompt, so this must outlast the longest one. At
-          # about 600 tok/s, 512K tokens take 15 minutes, and four such prompts at once an hour.
+          # about 600 tok/s, 256K tokens take 7.5 minutes, and eight such prompts at once an hour.
           stallTimeoutMs = 3900000;
         };
       };

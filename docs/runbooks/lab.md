@@ -308,7 +308,7 @@ while sleep 0.2; do
 done | awk '$2 > peak[$1] { peak[$1]=$2; printf "%s %.3f GiB\n", $1, $2/1073741824; fflush() }'
 ```
 
-Keep lab busy and all resident models loaded. Drive all six coding sessions
+Keep lab busy and all resident models loaded. Drive all coding sessions
 concurrently near their configured context limit through prefill and decode.
 Repeat across model switches, then stop with Ctrl-C. Compare the last peak
 for the integrated GPU with 80 GiB and check `free -h` and the kernel
