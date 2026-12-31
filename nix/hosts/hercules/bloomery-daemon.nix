@@ -19,6 +19,11 @@
   daemonConfig = (pkgs.formats.toml {}).generate "bloomery-daemon.toml" {
     admission = {
       maxBuildJobs = 32; # sum of --max-jobs over every admitted batched build
+      # A grant never shrinks, so a run that starts alone would otherwise take all 32
+      # slots and keep them until its batch ends. On 2026-12-30 one run held them for
+      # over ten minutes, at the end with one test running, while three others with
+      # granted demand could not start a build.
+      maxSlotsPerLease = 12;
       maxEvalUnits = 20; # planner evals weigh 4, so at most 5 plan evaluations run at once
       plannerEvalWeight = 4;
       maxTotal = 64;
