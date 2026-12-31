@@ -34,7 +34,7 @@ zfs create -V 16G -o volmode=dev zroot/vm/web
 ```
 
 From this repo run `colmena apply --impure --on hercules boot`. Reboot
-hercules for the zvol permissions, 80 GiB GTT and 8 GiB ARC limits.
+hercules for the zvol permissions, 80 GiB GTT and 16 GiB ARC limits.
 Each unit skips startup until its ISO or persistent EFI variables exist.
 
 ## Install one guest at a time

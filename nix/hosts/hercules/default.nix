@@ -21,7 +21,11 @@
   networking.hostId = "c1c4e9e4";
   system.stateVersion = "25.11";
 
-  storage.zfsArcMaxGiB = 8;
+  # Build trees keep far more dnodes than ZFS's defaults allow for: at an 8 GiB
+  # limit they took 5.5 GB and pruning used a whole core. The memory sum that
+  # bounds the ARC is in models.nix.
+  storage.zfsArcMaxGiB = 16;
+  storage.zfsArcDnodeLimitPercent = 60; # about 9.6 GiB
   storage.disks = [
     "/dev/disk/by-id/nvme-WD_BLACK_SN7100_1TB_25360M801190"
     "/dev/disk/by-id/nvme-WD_BLACK_SN7100_1TB_25360M801886"

@@ -10,8 +10,8 @@ in {
 
   # Gufo uses shared system RAM via GTT. BIOS UMA MUST be at its 512 MiB minimum.
   # With 64 GiB reserved these limits exceed physical RAM. Run `gufo diagnose`
-  # to check MemTotal (125635 MiB) and compare its recommendations to our cap.
-  # 80 GiB GPU ceiling + 16 GiB lab + 512 MiB web + 8 GiB ARC leaves 18627 MiB for the host.
+  # to check MemTotal (128086 MiB) and compare its recommendations to our cap.
+  # 80 GiB GPU ceiling + 8 GiB lab + 512 MiB web + 16 GiB ARC leaves 21078 MiB for the host.
   boot.kernelParams = [
     "amdgpu.gttsize=81920"
     "ttm.pages_limit=20971520" # 80 GiB in 4 KiB pages
