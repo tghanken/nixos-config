@@ -1,5 +1,13 @@
 # Stockhouse on every host
 
+> **Paused (2026-12-30).** The proxy, sign-in and uploader are switched off on
+> every host, the shared lab client packages included, until the new lab version
+> is ready. To resume, set `paused = false` in `stockhouse.nix` and
+> `active = true` in `nix/checks/stockhouse.test.nix`. Sealed tokens and the
+> upload queue stay in the persist volume meanwhile.
+> `nix/checks/vm-network.sh` needs the `stockhouse` user and does not run while
+> paused.
+
 For the organization 1 move use the [shared lab client](../../docs/runbooks/lab.md#shared-lab-client)
 procedure on Hercules. The defaults below describe the ordinary fleet.
 

@@ -18,7 +18,7 @@
       (config.environment.persistence.${impermanence.hostPersistPath}.directories or []);
     pushCommand = builtins.toJSON ["stockhouse" "push" "--stdin"];
     # `false` while `paused` is set in nix/services/stockhouse.nix.
-    active = true;
+    active = false;
     hercules = name == "hercules";
     builds = active && hercules;
   in

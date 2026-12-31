@@ -27,7 +27,7 @@
   # Set to true to switch the proxy, sign-in and uploader off on every host
   # (with `active` in nix/checks/stockhouse.test.nix); the sealed tokens and
   # upload queue below are kept meanwhile.
-  paused = false;
+  paused = true;
   active = !paused;
   server = "https://lab.actionable-internal.work/";
   oauth = "${server}app/oauth";
