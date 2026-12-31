@@ -305,6 +305,27 @@
         "type": "github"
       }
     },
+    "donnerkeule": {
+      "inputs": {
+        "nixpkgs": [
+          "gufo",
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797532506,
+        "narHash": "sha256-AK2LO1PDqMlPmYzDBuo4kMjSc7q+x+twR2NsgafY+L0=",
+        "owner": "gufo-org",
+        "repo": "donnerkeule",
+        "rev": "bc3fee1dad2a383a54b16dc75a786392f2c69dfe",
+        "type": "github"
+      },
+      "original": {
+        "owner": "gufo-org",
+        "repo": "donnerkeule",
+        "type": "github"
+      }
+    },
     "flake-compat": {
       "flake": false,
       "locked": {
@@ -463,21 +484,22 @@
     "gufo": {
       "inputs": {
         "audio-cpp": "audio-cpp",
+        "donnerkeule": "donnerkeule",
         "nixpkgs": "nixpkgs_2",
         "nixpkgs-rocm10": "nixpkgs-rocm10",
         "rust-overlay": "rust-overlay"
       },
       "locked": {
-        "lastModified": 1797072829,
-        "narHash": "sha256-ykcmeCt58CumrBMpPa6QXfTZqouu6DNxqV26lSJefP4=",
+        "lastModified": 1798708292,
+        "narHash": "sha256-bSkzByOqEWnrdQt6/+LnEy3xNXycW7CUZp1arwPL+XM=",
         "owner": "gufo-org",
         "repo": "gufo",
-        "rev": "4c07096a292d2ae55860fab8996bac94c3f8f513",
+        "rev": "bfb658d4fc406042e2bac270613df935a41678f9",
         "type": "github"
       },
       "original": {
         "owner": "gufo-org",
-        "ref": "v0.42.0",
+        "ref": "v0.46.0",
         "repo": "gufo",
         "type": "github"
       }
@@ -830,11 +852,11 @@
     },
     "nixpkgs_4": {
       "locked": {
-        "lastModified": 1797992934,
-        "narHash": "sha256-87L3IbZXHiTMm++tTFFuX8MmiGxnsxYRj16TOZ4z6iw=",
+        "lastModified": 1798627441,
+        "narHash": "sha256-uL+VwtefSFGHFkQv2/jqwzHQB7WsnK2KZAVAA5dggV8=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "a70507a5bf7d2cf17e49402ec3da4471a4d2867d",
+        "rev": "02a9f7a576edafdffba565cbfd9fabf5996e88f6",
         "type": "github"
       },
       "original": {

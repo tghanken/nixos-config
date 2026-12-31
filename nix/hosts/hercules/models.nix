@@ -71,6 +71,37 @@ in {
         };
       };
 
+      # docs/models/clef-2.md: POST /v1/systemone. Cloudflare's decision model answers typed
+      # questions about text and images. It peaks near 25 GiB, which does not fit beside Qwen4
+      # under the GPU cap, so it takes turns with the chat models.
+      clef-2 = {
+        model = "clef-2-q4";
+        modality = "decision";
+        group = "chat";
+        ttl = 900;
+        listed = false;
+      };
+
+      # docs/models/loom.md. Text input only; reasoning is always on. Gufo does not pin the
+      # package: each model sync installs its newest revision, which pins the weights.
+      "muse-glimmer-1.5-30b" = {
+        model = "loom-fun/Muse-Glimmer-1.5-30B-UD-Q4_K_XL-loom";
+        group = "chat";
+        ttl = 900;
+        concurrencyLimit = 64;
+        options = {
+          # The package's own limit is 4 sessions. Every session's full context is reserved at
+          # load: the package card measures 21.8 GiB at 4 x 64K and 54.4 GiB at 4 x 512K.
+          sessions = 4;
+          context = 131072;
+          maxPending = 64;
+          maxTokens = 32768;
+          # Loom reports no progress during a prompt, so this must outlast the longest one (at
+          # about 600 tok/s, 128K tokens take under 4 minutes).
+          stallTimeoutMs = 900000;
+        };
+      };
+
       # docs/models/embeddinggemma-2.md: POST /v1/embeddings. Clients add the task prefixes
       # ("task: search result | query: ...", "title: ... | text: ...").
       embeddinggemma-2 = {
