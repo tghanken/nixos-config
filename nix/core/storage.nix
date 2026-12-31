@@ -12,6 +12,12 @@ in {
       description = "ZFS ARC limit in GiB, or null for automatic sizing.";
     };
 
+    zfsArcDnodeLimitPercent = lib.mkOption {
+      type = lib.types.nullOr (lib.types.ints.between 1 100);
+      default = null;
+      description = "Share of the ARC limit that dnodes may use before ZFS prunes them, or null for the ZFS default.";
+    };
+
     role = lib.mkOption {
       type = lib.types.enum ["workstation" "server-local" "server-remote"];
       default = "server-local";
@@ -48,6 +54,9 @@ in {
   config = lib.mkMerge [
     (lib.mkIf (config.storage.zfsArcMaxGiB != null) {
       boot.kernelParams = ["zfs.zfs_arc_max=${toString (config.storage.zfsArcMaxGiB * 1024 * 1024 * 1024)}"];
+    })
+    (lib.mkIf (config.storage.zfsArcDnodeLimitPercent != null) {
+      boot.kernelParams = ["zfs.zfs_arc_dnode_limit_percent=${toString config.storage.zfsArcDnodeLimitPercent}"];
     })
     {
       assertions = [
