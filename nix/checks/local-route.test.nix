@@ -5,7 +5,9 @@
   inherit (pkgs) lib;
   inherit (nixosConfigurations) hercules;
   name = "lab-cache.actionable-internal.work";
-  units = ["stockhouse-lease" "stockhouse-proxy" "stockhouse-uploader"];
+  # No Stockhouse service exists while it is paused (nix/services/stockhouse.nix).
+  active = hercules.config.services.stockhouse.proxy.enable;
+  units = lib.optionals active ["stockhouse-lease" "stockhouse-proxy" "stockhouse-uploader"];
   with' = vm: (hercules.extendModules {modules = [{features.vms.lab = vm;}];}).config;
   inherit (hercules) config;
   # A stand-in for the guest's authority.
@@ -30,6 +32,12 @@
   missingRoot = config':
     builtins.any (a: !a.assertion && lib.hasInfix "needs hostRootCert" a.message) config'.assertions;
   bundle = mapped.systemd.services.stockhouse-proxy.environment.SSL_CERT_FILE;
+  # The bundle holds the guest's root and still the public ones.
+  checkBundle = lib.optionalString active ''
+    openssl verify -CAfile ${bundle} ${root}
+    ! openssl verify -CAfile ${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt ${root}
+    (($(grep -c 'BEGIN CERTIFICATE' ${bundle}) > 100))
+  '';
 in
   # The port is opened only by declaring it, and no other guest has one.
   assert builtins.elem config.features.vms.lab.hostPorts [[] [443]];
@@ -76,10 +84,7 @@ in
         (($(line 'tcp dport 443') < $(line 'ip daddr 10.77.0.2 drop')))
         ! grep -q 443 ${rules open "web"}
 
-        # The bundle holds the guest's root and still the public ones.
-        openssl verify -CAfile ${bundle} ${root}
-        ! openssl verify -CAfile ${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt ${root}
-        (($(grep -c 'BEGIN CERTIFICATE' ${bundle}) > 100))
+        ${checkBundle}
 
         # vm-network.sh loads these rules and probes them as two users.
         install -Dm444 ${rules open "lab"} $out/lab.nft

@@ -9,6 +9,8 @@
 }: let
   inherit (config.features.vms) lab;
   inherit (config.system) build;
+  # False while Stockhouse is paused; the lab clients stay off with it.
+  active = base.services.stockhouse.auth.enable;
   oauth = "https://lab.actionable-internal.work/app/oauth/1";
   nft = "${pkgs.nftables}/bin/nft -f";
 in {
@@ -40,11 +42,11 @@ in {
       };
     };
     uploader = {
-      enable = lib.mkForce (!verify);
+      enable = lib.mkForce (active && !verify);
       pushUsers = lib.mkIf verify (lib.mkForce []);
       protocol = "v2";
     };
-    lease.enable = !verify;
+    lease.enable = active && !verify;
   };
 
   # The first two signed copies are explicit. Keep other builds off the
@@ -52,7 +54,7 @@ in {
   nix.settings.substituters =
     lib.mkIf verify (lib.mkForce
       (builtins.filter (url: url != "http://127.0.0.1:8484") base.nix.settings.substituters));
-  systemd.services.stockhouse-proxy.wantedBy = lib.mkIf verify (lib.mkForce []);
+  systemd.services.stockhouse-proxy = lib.mkIf (active && verify) {wantedBy = lib.mkForce [];};
 
   # Requisite would also restart the exception when the VM restarts.
   # Check liveness without pulling in a start job. Propagate only stops.

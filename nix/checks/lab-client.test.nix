@@ -10,12 +10,14 @@
   oauth = "https://lab.actionable-internal.work/app/oauth/1";
   proxyUrl = "http://127.0.0.1:8484";
   pilot = base.services.stockhouse;
+  # False while Stockhouse is paused (checked by stockhouse.test.nix).
+  active = pilot.auth.enable;
   client = c: let
     inherit (c.services.stockhouse) auth proxy uploader;
     inherit (c.services) impermanence;
     persisted = map (entry: entry.directory) c.environment.persistence.${impermanence.hostPersistPath}.directories;
   in
-    assert auth.enable && auth.server == "https://lab.actionable-internal.work/";
+    assert auth.enable == active && auth.server == "https://lab.actionable-internal.work/";
     assert auth.clientId == "stockhouse-cli" && auth.scopes == ["cache:read" "cache:write"];
     assert auth.endpoints
     == {
@@ -27,14 +29,16 @@
     assert auth.store.mode == "sealed" && !auth.store.createKey;
     assert auth.store == (pilot.auth.store // {createKey = false;});
     assert !(c.systemd.services ? stockhouse-token-key);
-    assert lib.all (path: builtins.elem path persisted) ["/etc/stockhouse" "/var/lib/stockhouse"];
-    assert proxy.enable && proxy.private.url == "https://lab-cache.actionable-internal.work/t/1/";
+    assert lib.all (path: builtins.elem path persisted == active) ["/etc/stockhouse" "/var/lib/stockhouse"];
+    assert proxy.enable == active && proxy.private.url == "https://lab-cache.actionable-internal.work/t/1/";
     assert proxy.private.trustedKeys == pilot.proxy.private.trustedKeys;
     assert c.nix.settings.trusted-public-keys == base.nix.settings.trusted-public-keys;
     assert c.nix.settings.fallback && !(c.nix.settings ? post-build-hook);
-    assert uploader.backend == "server" && uploader.mode == "explicit" && uploader.protocol == "v2";
+    assert !active || (uploader.backend == "server" && uploader.mode == "explicit");
+    assert uploader.protocol == "v2";
     assert !c.system.autoUpgrade.enable && !(c.systemd.timers ? nixos-upgrade); true;
-  automatic = enabled: c: let
+  automatic = wanted: c: let
+    enabled = active && wanted;
     inherit (c.services.stockhouse) uploader lease;
     inherit (c.systemd) services sockets timers;
     has = set: name: builtins.hasAttr name set == enabled;
@@ -46,8 +50,10 @@
     assert has sockets "stockhouse-push";
     assert lib.all (has timers) ["stockhouse-lease" "stockhouse-lease-daily" "stockhouse-lease-switch"];
     assert has c.system.activationScripts "stockhouse-lease";
-    assert services.stockhouse-proxy.wantedBy == lib.optional enabled "multi-user.target";
-    assert c.nix.settings.substituters == builtins.filter (s: enabled || s != proxyUrl) base.nix.settings.substituters; true;
+    assert (services ? stockhouse-proxy) == active;
+    assert !active || services.stockhouse-proxy.wantedBy == lib.optional enabled "multi-user.target";
+    assert c.nix.settings.substituters == builtins.filter (s: enabled || s != proxyUrl) base.nix.settings.substituters;
+    assert builtins.elem proxyUrl c.nix.settings.substituters == enabled; true;
   rules = c: lib.last (lib.splitString " " c.systemd.services.lab.serviceConfig.ExecStartPre);
   closed = rules base;
   open = verify.system.build.labBrowserOpen;
