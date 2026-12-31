@@ -5,6 +5,17 @@
   models = config.services.localModels;
   coding = models.codingModel;
   codingOptions = models.models.${coding}.options;
+  muse = "muse-glimmer-1.5-30b";
+  museOptions = models.models.${muse}.options;
+  # What Gufo's OpenAI-compatible endpoint supports, for every model pi uses.
+  compat = {
+    supportsReasoningEffort = true;
+    thinkingFormat = "openai";
+    maxTokensField = "max_tokens";
+    supportsUsageInStreaming = true;
+    supportsStore = false;
+    supportsStrictMode = false;
+  };
 in {
   imports = [../../services/local-models.nix];
 
@@ -84,21 +95,23 @@ in {
 
       # docs/models/loom.md. Text input only; reasoning is always on. Gufo does not pin the
       # package: each model sync installs its newest revision, which pins the weights.
-      "muse-glimmer-1.5-30b" = {
+      ${muse} = {
         model = "loom-fun/Muse-Glimmer-1.5-30B-UD-Q4_K_XL-loom";
         group = "chat";
         ttl = 900;
         concurrencyLimit = 64;
         options = {
           # The package's own limit is 4 sessions. Every session's full context is reserved at
-          # load: the package card measures 21.8 GiB at 4 x 64K and 54.4 GiB at 4 x 512K.
+          # load: the package card measures 21.8 GiB at 4 x 64K and 54.4 GiB at 4 x 512K, the
+          # package's limit. That is about what Qwen4 holds with its sessions, and only one of them
+          # is loaded at a time.
           sessions = 4;
-          context = 131072;
+          context = 524288;
           maxPending = 64;
           maxTokens = 32768;
-          # Loom reports no progress during a prompt, so this must outlast the longest one (at
-          # about 600 tok/s, 128K tokens take under 4 minutes).
-          stallTimeoutMs = 900000;
+          # Loom reports no progress during a prompt, so this must outlast the longest one. At
+          # about 600 tok/s, 512K tokens take 15 minutes, and four such prompts at once an hour.
+          stallTimeoutMs = 3900000;
         };
       };
 
@@ -148,14 +161,25 @@ in {
           input = ["text" "image"];
           contextWindow = codingOptions.context;
           inherit (codingOptions) maxTokens;
-          compat = {
-            supportsReasoningEffort = true;
-            thinkingFormat = "openai";
-            maxTokensField = "max_tokens";
-            supportsUsageInStreaming = true;
-            supportsStore = false;
-            supportsStrictMode = false;
+          inherit compat;
+        }
+        {
+          id = muse;
+          name = "Muse Glimmer 1.5 30B (gufo)";
+          reasoning = true;
+          # The package's reasoning_effort values; its reasoning cannot be turned off.
+          thinkingLevelMap = {
+            off = null;
+            minimal = null;
+            low = "low";
+            medium = "medium";
+            high = "high";
+            xhigh = "xhigh";
           };
+          input = ["text"];
+          contextWindow = museOptions.context;
+          inherit (museOptions) maxTokens;
+          inherit compat;
         }
       ];
     };
