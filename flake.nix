@@ -92,7 +92,7 @@
     # Local model server for AMD Strix Halo (hercules). Pinned to a release tag and not following
     # our nixpkgs: Gufo pins its own GCC/ROCm toolchain, which its published numbers and
     # gufo.cachix.org use.
-    gufo.url = "github:gufo-org/gufo/v0.42.0";
+    gufo.url = "github:gufo-org/gufo/v0.46.0";
   };
 
   outputs = inputs @ {

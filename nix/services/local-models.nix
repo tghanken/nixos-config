@@ -47,7 +47,7 @@
         description = "Gufo model ID (`gufo model list`), installed by model sync and served under the attribute name.";
       };
       modality = lib.mkOption {
-        type = lib.types.enum ["llm" "embedding" "rerank"];
+        type = lib.types.enum ["llm" "embedding" "rerank" "decision"];
         default = "llm";
         description = "`gufo serve` subcommand.";
       };
