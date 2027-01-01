@@ -167,6 +167,17 @@ nix develop . --command bloomery check  # Spec validation + every host toplevel 
 
 ### Bloomery checks
 
+Hercules and Pegasus include the wrapped `bloomery` CLI on PATH. After the
+first deployment, log out and back in once to pick up the `bloomery` group
+and `BLOOMERY_DAEMON_SOCKET=/run/bloomery/daemon.sock`. PAM sets the session
+default for graphical apps, login shells and their children, including
+non-login shells and direnv. A project's development shell can still put its
+own pinned CLI first on PATH.
+
+Run `bloomery check` directly. The first connection starts the local daemon
+through systemd. Concurrent checks share the host's build and evaluation
+limits, including runner jobs on Hercules.
+
 This flake is wrapped with [`bloomery.mkFlake`](https://github.com/actionable-work/bloomery)
 (`flake.nix`). Bloomery adds specification validation, code-health gates and a
 check catalog on top of the existing flake-parts outputs; every `nixosConfigurations`,

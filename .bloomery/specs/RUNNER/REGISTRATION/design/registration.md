@@ -28,10 +28,10 @@ container-local daemon on the shared socket.
 
 With `bloomeryDaemon.socket` set (hercules), CI jobs lease Nix evaluations and
 builds from the host's Bloomery admission daemon, the same one local checks
-use, so CI and local runs share one set of machine caps. The daemon is a system
-service under its own user. Its socket is mode 0660 in the persistent
+use, so CI and local runs share one set of machine caps. Systemd starts the
+daemon under its own user on first connection. Systemd keeps the mode 0660 socket in the persistent
 `/run/bloomery` directory, group `bloomery` with a fixed gid. Each container
-bind-mounts the directory read-only, not the socket, so a daemon restart that
+bind-mounts the directory read-only, not the socket, so even a socket unit restart that
 replaces the socket stays visible. Containers share host user ids, so the
 container defines the group with the host's gid and the runner joins it. Jobs
 get `BLOOMERY_DAEMON_SOCKET` and `BLOOMERY_DAEMON_PRIORITY=normal`. A daemon
