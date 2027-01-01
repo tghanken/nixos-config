@@ -3,7 +3,7 @@ id: SERVICES
 name: Host services
 tagline: Preserve how host services start and run.
 description: |
-  Host services cover runner monitoring, local model serving and backup storage.
+  Host services cover Bloomery admission, runner monitoring, local model serving and backup storage.
 ---
 
 # Host services

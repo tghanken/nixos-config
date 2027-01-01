@@ -1,4 +1,5 @@
 {
+  inputs,
   self,
   lib,
   ...
@@ -62,6 +63,7 @@
       // pkgChecks
       // devshellChecks
       // import ./bloomery-daemon.test.nix {
+        inherit (inputs) bloomery;
         inherit pkgs;
         inherit (self) nixosConfigurations;
       }

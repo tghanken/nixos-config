@@ -110,7 +110,12 @@
 
       settings = {
         global.excludes = globalExcludes;
-        formatter = lib.filterAttrs (_: isCustomFormatter) prioritizedFormatters;
+        formatter =
+          lib.filterAttrs (_: isCustomFormatter) prioritizedFormatters
+          // {
+            # Without .git, actionlint cannot discover the runner labels.
+            actionlint.options = ["-config-file" "${../../.github/actionlint.yaml}"];
+          };
       };
     };
 

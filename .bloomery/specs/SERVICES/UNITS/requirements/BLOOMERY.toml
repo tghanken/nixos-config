@@ -1,0 +1,89 @@
+group = "BLOOMERY"
+
+[[requirements]]
+id = "SERVICES-UNITS-BLOOMERY-001"
+title = "System daemon"
+manual = false
+design = "design/bloomery.md"
+
+[requirements.ears]
+type = "ubiquitous"
+system = "the host configuration"
+action = "start a single system service under the dedicated Bloomery user and group on Hercules and Pegasus"
+
+[[requirements]]
+id = "SERVICES-UNITS-BLOOMERY-002"
+title = "Socket activation"
+manual = false
+design = "design/bloomery.md"
+
+[requirements.ears]
+type = "ubiquitous"
+system = "the host configuration"
+action = "activate the daemon through a group-owned mode 0660 socket at /run/bloomery/daemon.sock in a persistent mode 0750 directory"
+
+[[requirements]]
+id = "SERVICES-UNITS-BLOOMERY-003"
+title = "Local access"
+manual = false
+design = "design/bloomery.md"
+
+[requirements.ears]
+type = "ubiquitous"
+system = "the host configuration"
+action = "give the workstation owner membership in the bloomery group on both hosts"
+
+[[requirements]]
+id = "SERVICES-UNITS-BLOOMERY-004"
+title = "Session discovery"
+manual = false
+design = "design/bloomery.md"
+
+[requirements.ears]
+type = "ubiquitous"
+system = "the host configuration"
+action = "provide the listener path as BLOOMERY_DAEMON_SOCKET to PAM sessions and shells on both hosts"
+
+[[requirements]]
+id = "SERVICES-UNITS-BLOOMERY-005"
+title = "Other hosts"
+manual = false
+design = "design/bloomery.md"
+
+[requirements.ears]
+type = "ubiquitous"
+system = "the host configuration"
+action = "leave BLOOMERY_DAEMON_SOCKET unset on hosts without the daemon"
+
+[[requirements]]
+id = "SERVICES-UNITS-BLOOMERY-006"
+title = "Client package"
+manual = false
+design = "design/bloomery.md"
+
+[requirements.ears]
+type = "ubiquitous"
+system = "the host configuration"
+action = "install the wrapped Bloomery CLI on the system PATH of both hosts"
+
+[[requirements]]
+id = "SERVICES-UNITS-BLOOMERY-007"
+title = "Hercules limits"
+manual = false
+design = "design/bloomery.md"
+
+[requirements.ears]
+type = "ubiquitous"
+system = "the host configuration"
+action = "pass the existing 32-job, 12-slot, 20-unit admission and pressure settings to the Hercules daemon"
+
+[[requirements]]
+id = "SERVICES-UNITS-BLOOMERY-008"
+title = "Pegasus limits"
+manual = false
+design = "design/bloomery.md"
+
+[requirements.ears]
+type = "ubiquitous"
+system = "the host configuration"
+action = "pass a 12-job cap, six slots per lease, two four-unit plans and 15 and 20 percent available memory thresholds to the Pegasus daemon"

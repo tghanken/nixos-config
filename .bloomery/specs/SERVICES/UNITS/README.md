@@ -11,3 +11,4 @@ description: |
 
 - [Render requirements](requirements/RENDER.toml)
 - [Billet coverage and gaps](design/render.md)
+- [Bloomery requirements](requirements/BLOOMERY.toml) and [socket activation](design/bloomery.md)
